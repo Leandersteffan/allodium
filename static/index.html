@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Allodium</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="layout">
+    <div id="map" aria-label="World map"></div>
+    <aside class="panel">
+      <header>
+        <h1>Allodium</h1>
+        <p class="tagline">A briefing on the ground.</p>
+      </header>
+      <p id="coords" class="coords"></p>
+      <p id="status" class="status">Click the map to read the ground.</p>
+      <p id="headline" class="headline"></p>
+      <div id="sections"></div>
+    </aside>
+  </div>
+  <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
