@@ -12,7 +12,17 @@
 </head>
 <body>
   <div class="layout">
-    <div id="map" aria-label="World map"></div>
+    <div class="map-wrap">
+      <div id="map" aria-label="World map"></div>
+      <div class="search">
+        <form id="search-form" role="search" autocomplete="off">
+          <input id="search-input" type="text" name="q" placeholder="Search an address" aria-label="Search an address">
+          <button type="submit">Search</button>
+        </form>
+        <ul id="search-results" class="search-results" hidden></ul>
+        <p id="search-note" class="search-note" hidden></p>
+      </div>
+    </div>
     <aside class="panel">
       <header>
         <h1>Allodium</h1>

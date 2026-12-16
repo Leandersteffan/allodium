@@ -1,59 +1,73 @@
 # Allodium
 
-Allodium is land held in your own right, free of a lord. The site tells you whether a piece of ground is that, and what the ground actually is.
+*A briefing on the ground.*
 
-## What you get when you click
+Allodium is an old word for land held in your own right, free of a lord. This site gives you a briefing on the ground you click: who holds it, what it is, and what the public record says about it.
 
-A short briefing on that point. Six parts:
+## Why
 
-- Who holds it.
-- What kind of land it is.
-- How cold the winter runs.
-- Where the nearest water is.
-- Where the nearest power line is.
-- How hard it is to reach, with elevation and slope.
+You can see a satellite photo of almost anywhere and still not know who holds the ground, how cold the winter is, or whether a road is really there. Those answers live in separate public files, and the files do not publish the same things. Some name an owner. Some name a parcel and withhold the owner's name. Some publish nothing you can query.
 
-Each part names its source. If a service does not answer, that part says so. The rest still arrives.
+Allodium queries the files that will answer for that exact point, and it repeats what they return. If a file does not answer, the page says so.
 
-## What version one actually does
+The project started from a different idea: scan the world for hidden cabins. That would have produced a map of other people's private places, and it was the wrong thing to build. The useful question was about the ground itself. Click a lot, a ridge, or a reserve, and read the public record.
 
-- World map. It opens on western Montana and zooms out to the whole earth.
-- Montana tax roll for the holder.
-- US public-land inventory for the manager.
-- Winter from a model, January only, 2015 through 2024.
-- Water, springs, power lines, and roads from OpenStreetMap.
-- Elevation from USGS 3DEP, or Copernicus 90 m when 3DEP is silent. Slope over 90 m.
-- No invented water quality.
+## What you can do
 
-## What it refuses to pretend
+- Click anywhere on the zoomable world map.
+- Search an address. This only moves the map. There is no search by a person's name.
+- Read the ten sections for the point you clicked.
+- Compare a town lot with a forest, or see which governments name an owner and which ones leave the name out.
+- Check a point before you trust a listing, a video, or a pin someone else dropped.
 
-- A stream is not drinking water. It is not a water right.
-- A national forest is not a free lot.
-- A missing road is not proof you cannot get there.
-- January numbers smear a valley and a ridge together.
+Allodium does not tell you that you can buy the land, build on it, or take the water.
+
+## What a click returns
+
+Ten sections. Each names its source. If a service does not answer, that section says so, and the rest still arrives.
+
+- Who holds it: the owner, the owner type, or the parcel, depending on what the public file carries.
+- What kind of land it is: the United States public-land inventory, with the manager and the protection class.
+- Indigenous land: whether a tribal or legislative inventory names the ground.
+- Ground cover: what one 10 m satellite pixel from 2023 shows.
+- Flood: the FEMA zone, from a copy made about October 2022 (United States only).
+- Soil: clay, sand, silt, and pH in the top 5 cm, from a soil model.
+- Winter: January temperatures from 2015 through 2024 and the frost-free season, on a weather grid of about ten kilometers.
+- Water: the nearest mapped waterway and spring.
+- Power: the nearest mapped power line.
+- Getting there: the nearest mapped road, plus the elevation and the slope.
+
+## Where the holder is connected
+
+Montana, North Carolina, New York, Connecticut, Massachusetts, and Wisconsin name an owner when the file has one. Wisconsin says so when a county withholds the name.
+
+In Alaska, Anchorage names the owner. Archived extracts name the owner for Fairbanks North Star, Juneau, and Skagway.
+
+California, Idaho, Washington, Wyoming, Maryland, Virginia, and the Sitka archive identify a parcel and leave the name out. The North Slope archive gives an owner type, such as Federal, and does not name a person.
+
+British Columbia gives an owner type: Crown, private, or unclassified. The search covers a box larger than the province, including a strip of Alberta and part of the Alaska panhandle, so a click there can miss. Saskatchewan gives a parcel id and a legal land description, and does not name the owner.
+
+The statewide Alaska file now requires a token, so it is not used. The other states are absent because no free statewide service answered a point.
+
+## What this version does not claim
+
+- A stream is not drinking water and not a water right. No water sample is attached to the click, so no water quality is shown.
+- A national forest is not a vacant lot.
+- A missing road is not proof that you cannot get there.
+- The weather grid is about ten kilometers, so a valley and the ridge above it can share one number.
 - Owner mailing addresses are not shown.
-- There is no search by person name. You click the ground.
-
-## Where it goes
-
-- More state and country ownership files.
-- Assessed water quality where a government publishes it.
-- A sharper winter grid in mountains.
-- Wilderness designation as its own layer.
-
-The click stays the same.
-
-## Sources
-
-- Montana cadastral parcels: https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1/query
-- USGS PAD-US 4.1 fee layer: https://edits.nationalmap.gov/arcgis/rest/services/PAD-US/PAD_US_4_1/MapServer/0/query
-- Open-Meteo archive (ERA5): https://archive-api.open-meteo.com/v1/archive
-- Overpass, OpenStreetMap: https://overpass.kumi.systems/api/interpreter, https://overpass.openstreetmap.fr/api/interpreter, and https://overpass-api.de/api/interpreter
-- USGS 3DEP point elevation: https://epqs.nationalmap.gov/v1/json
-- Open-Meteo elevation (Copernicus 90 m): https://api.open-meteo.com/v1/elevation
-- Imagery: Esri World Imagery, https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+- A 10 m pixel does not say what you may build there.
+- The flood copy is from about October 2022 and leaves out much of ordinary zone X and open water. An empty result is not a promise of dry ground.
+- A soil model is not a hole dug on the spot.
+- An indigenous-land polygon is an inventory, not a title. An empty result does not mean the land has no indigenous interest.
+- Quebec publishes a name, but that service refused the connection, so it is not used.
+- An archived Alaska extract is not the live roll.
+- A Saskatchewan parcel number is not a title.
+- A tax roll can lag a sale. It shows who was assessed, not the result of a title search.
 
 ## Run it
+
+Windows:
 
 ```
 py -3 -m venv .venv
@@ -61,6 +75,53 @@ py -3 -m venv .venv
 .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8766
 ```
 
-Then open http://127.0.0.1:8766.
+macOS and Linux:
 
-Port 8765 is often already taken on this machine. 8766 is the one this project uses.
+```
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8766
+```
+
+Then open http://127.0.0.1:8766. Port 8765 is often already taken, which is why this project uses 8766.
+
+## License
+
+The code is released under the MIT license. See `LICENSE`. The license does not cover the records, the imagery, or the map data that a click fetches. Those stay with their sources.
+
+## Sources
+
+- Montana cadastral parcels: https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1/query
+- California statewide parcels: https://bz1uwWPKUInZBK94.svcs5.arcgis.com/bz1uwWPKUInZBK94/arcgis/rest/services/CA_Statewide_Parcels_Public_view/FeatureServer/0
+- Idaho public parcels: https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/Public_Idaho_Parcels_/FeatureServer/7
+- Washington parcels: https://services.arcgis.com/jsIt88o09Q0r1j8h/arcgis/rest/services/Current_Parcels/FeatureServer/0
+- Wyoming parcels: https://services3.arcgis.com/r0iJ85SKZ4zAzz3P/arcgis/rest/services/Wyoming_Parcels_for_2026/FeatureServer/0
+- North Carolina parcels: https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer/1
+- Virginia parcels: https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Parcels/FeatureServer/0
+- Maryland parcel boundaries: https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_ParcelBoundaries/MapServer/0
+- New York tax parcels: https://services6.arcgis.com/EbVsqZ18sv1kVJ3k/arcgis/rest/services/NYS_Tax_Parcels_Public/FeatureServer/1
+- Connecticut parcels and CAMA: https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0
+- Massachusetts property tax parcels: https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0
+- Wisconsin statewide parcels: https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/Wisconsin_Statewide_Parcels_DB/FeatureServer/0
+- Anchorage property information: https://services2.arcgis.com/Ce3DhLRthdwbHlfF/ArcGIS/rest/services/PropertyInformation_Hosted/FeatureServer/0
+- Alaska DNR, Fairbanks North Star borough parcels, archive: https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/9
+- Alaska DNR, Juneau parcels, archive: https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/3
+- Alaska DNR, North Slope borough parcels, archive: https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/8
+- Alaska DNR, Skagway parcels, archive: https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/11
+- Alaska DNR, Sitka parcels, archive: https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/10
+- ParcelMap BC, public parcel polygons: https://delivery.maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_cadastre/MapServer/1
+- Information Services Corporation surface parcels, via SaskGIS: https://geis.tsask.ca/arcgis/rest/services/GEIS/MapServer/3
+- Esri, Impact Observatory, and Microsoft Sentinel-2 10 m land cover: https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/identify
+- Esri copy of FEMA flood zones, reduced set: https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/USA_Flood_Hazard_Reduced_Set_gdb/FeatureServer/0/query
+- ISRIC SoilGrids 2.0: https://rest.isric.org/soilgrids/v2.0/properties/query
+- Bureau of Indian Affairs land areas, hosted copy: https://services3.arcgis.com/OYP7N6mAJJCyH6hd/ArcGIS/rest/services/BIA_AIAN_LAR_Layers/FeatureServer/0/query
+- Natural Resources Canada, Aboriginal Lands of Canada legislative boundaries: https://proxyinternet.nrcan.gc.ca/arcgis/rest/services/CLSS-SATC/CLSS_Administrative_Boundaries/MapServer/0/query
+- Esri geometry service, used to reproject a point when a parcel service asks for it: https://utility.arcgisonline.com/arcgis/rest/services/Geometry/GeometryServer/project
+- USGS PAD-US 4.1 fee layer: https://edits.nationalmap.gov/arcgis/rest/services/PAD-US/PAD_US_4_1/MapServer/0/query
+- Open-Meteo archive (ERA5): https://archive-api.open-meteo.com/v1/archive
+- Overpass, OpenStreetMap: https://overpass.kumi.systems/api/interpreter, https://overpass.openstreetmap.fr/api/interpreter, and https://overpass-api.de/api/interpreter
+- USGS 3DEP point elevation: https://epqs.nationalmap.gov/v1/json
+- Open-Meteo elevation (Copernicus 90 m): https://api.open-meteo.com/v1/elevation
+- Natural Earth borders: https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/
+- Nominatim address search: https://nominatim.openstreetmap.org/search
+- Imagery: Esri World Imagery, https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}

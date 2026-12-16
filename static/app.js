@@ -18,7 +18,7 @@ const map = new maplibregl.Map({
         tileSize: 256,
         maxzoom: 19,
         attribution:
-          "Imagery: Esri, Maxar, Earthstar Geographics. Data: Montana State Library, USGS PAD-US, Open-Meteo, OpenStreetMap contributors, USGS 3DEP",
+          "Imagery: Esri, Maxar, Earthstar Geographics. Borders: Natural Earth. Data: Montana State Library, USGS PAD-US, Open-Meteo, OpenStreetMap contributors, USGS 3DEP, Impact Observatory, Microsoft, ISRIC SoilGrids, FEMA, BIA, NRCan",
       },
     },
     layers: [{ id: "imagery", type: "raster", source: "imagery" }],
@@ -27,7 +27,53 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-left");
 map.on("style.load", () => {
   if (map.setProjection) map.setProjection({ type: "globe" });
+  addBorders();
 });
+
+const NE = "https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/";
+
+function addBorders() {
+  if (map.getSource("borders-countries")) return;
+  map.addSource("borders-countries", {
+    type: "geojson",
+    data: NE + "ne_110m_admin_0_boundary_lines_land.geojson",
+  });
+  map.addSource("borders-states", {
+    type: "geojson",
+    data: NE + "ne_50m_admin_1_states_provinces_lines.geojson",
+  });
+  const round = { "line-join": "round", "line-cap": "round" };
+  map.addLayer({
+    id: "borders-states-dark",
+    type: "line",
+    source: "borders-states",
+    minzoom: 4,
+    layout: round,
+    paint: { "line-color": "#1c1915", "line-width": 2, "line-opacity": 0.8 },
+  });
+  map.addLayer({
+    id: "borders-states-light",
+    type: "line",
+    source: "borders-states",
+    minzoom: 4,
+    layout: round,
+    paint: { "line-color": "#f3efe6", "line-width": 0.8 },
+  });
+  map.addLayer({
+    id: "borders-countries-dark",
+    type: "line",
+    source: "borders-countries",
+    layout: round,
+    paint: { "line-color": "#1c1915", "line-width": 3.2, "line-opacity": 0.85 },
+  });
+  map.addLayer({
+    id: "borders-countries-light",
+    type: "line",
+    source: "borders-countries",
+    layout: round,
+    paint: { "line-color": "#f3efe6", "line-width": 1.4 },
+  });
+}
 
 let marker = null;
 let controller = null;
@@ -82,13 +128,72 @@ async function readGround(lat, lon) {
   }
 }
 
-map.on("click", (e) => {
-  const lat = e.lngLat.lat;
-  const lon = wrapLon(e.lngLat.lng);
+function pick(lngLat) {
+  const lat = lngLat.lat;
+  const lon = wrapLon(lngLat.lng);
   if (!marker) {
-    marker = new maplibregl.Marker({ color: "#1e4636" }).setLngLat(e.lngLat).addTo(map);
+    marker = new maplibregl.Marker({ color: "#1e4636" }).setLngLat(lngLat).addTo(map);
   } else {
-    marker.setLngLat(e.lngLat);
+    marker.setLngLat(lngLat);
   }
   readGround(lat, lon);
+}
+
+map.on("click", (e) => pick(e.lngLat));
+
+const searchForm = document.getElementById("search-form");
+const searchInput = document.getElementById("search-input");
+const resultsEl = document.getElementById("search-results");
+const noteEl = document.getElementById("search-note");
+let searchController = null;
+
+function closeResults() {
+  resultsEl.replaceChildren();
+  resultsEl.hidden = true;
+  noteEl.hidden = true;
+}
+
+function showNote(text, failed) {
+  resultsEl.hidden = true;
+  noteEl.textContent = text;
+  noteEl.className = "search-note" + (failed ? " failed" : "");
+  noteEl.hidden = false;
+}
+
+searchForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = searchInput.value.trim();
+  closeResults();
+  if (searchController) searchController.abort();
+  if (q.length < 2) return;
+  searchController = new AbortController();
+  try {
+    const res = await fetch("/api/search?q=" + encodeURIComponent(q), {
+      signal: searchController.signal,
+    });
+    if (!res.ok) throw new Error("status " + res.status);
+    const places = await res.json();
+    if (!places.length) {
+      showNote("No place matched.", false);
+      return;
+    }
+    for (const place of places) {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = place.label;
+      btn.addEventListener("click", () => {
+        closeResults();
+        const lngLat = new maplibregl.LngLat(place.lon, place.lat);
+        map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), 14) });
+        pick(lngLat);
+      });
+      li.appendChild(btn);
+      resultsEl.appendChild(li);
+    }
+    resultsEl.hidden = false;
+  } catch (err) {
+    if (err.name === "AbortError") return;
+    showNote("The search did not answer.", true);
+  }
 });
