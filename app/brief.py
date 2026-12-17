@@ -1838,6 +1838,23 @@ def build_mendocino(a):
                    "acres": acres}
 
 
+def build_contra_costa(a):
+    raw = clean(a.get("P_OWNER_NM")) or ""
+    owner, parcel, addr = tc(raw), clean(a.get("APN")), one_line(a.get("Situs_Address"))
+    lines = parcel_lines(owner, "Owner of record", addr, None, parcel, "APN")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Contra Costa"}
+
+
+def build_oakland(a):
+    raw = clean(a.get("OWNER_NAME")) or ""
+    owner, parcel = tc(raw), clean(a.get("APN_GROUND")) or clean(a.get("APN_AIR"))
+    addr = join_nonblank(one_line(a.get("FULL_SITUS")), tc(a.get("SITUSCITY_")))
+    lines = parcel_lines(owner, "Owner of record", addr, None, parcel, "APN")
+    lines += value_lines([("Assessed value", a.get("ASSESSED_V")), ("Assessed land value", a.get("LAND")),
+                          ("Assessed improvement value", a.get("IMPROVEMEN"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Alameda"}
+
+
 def build_mariposa(a):
     raw = clean(a.get("OwnerFull")) or ""
     owner, parcel, acres = tc(raw), clean(a.get("APN_D")) or clean(a.get("APN")), positive(a.get("Acres"))
@@ -1964,6 +1981,14 @@ SAN_BERNARDINO_NOTE = (
     "so it can change without notice."
 )
 EL_DORADO_NOTE = "This is a November 2022 snapshot published by El Dorado County, not the live roll. It carries no values."
+CONTRA_COSTA_NOTE = (
+    "This countywide Contra Costa owner layer is kept by the City of San Ramon for its mailing app. "
+    "It is not a published open-data file, carries no date, and has no values."
+)
+OAKLAND_NOTE = (
+    "This City of Oakland layer names owners inside Oakland only. Elsewhere in Alameda County the assessor "
+    "keeps owner names off the web."
+)
 MARIPOSA_NOTE = "The Mariposa County file names the owner. It carries no values."
 
 
@@ -2217,6 +2242,15 @@ SERVICES = [
            "https://services2.arcgis.com/wEula7SYiezXcdRv/arcgis/rest/services/Mariposa_County_GIS_TylerTech_FEATURE_SERVICE/FeatureServer/0",
            (37.183, 37.905, -120.396, -119.307), "OwnerFull,APN_D,APN,Acres",
            "Mariposa County parcels", build_mariposa, MARIPOSA_NOTE),
+    county("Contra Costa County",
+           "https://gis.sanramon.ca.gov/server/rest/services/Basemaps/Mailing_Parcels_DBView/MapServer/0",
+           (37.718, 38.1, -122.43, -121.534), "P_OWNER_NM,APN,Situs_Address",
+           "City of San Ramon mailing parcels, Contra Costa County", build_contra_costa, CONTRA_COSTA_NOTE),
+    county("Oakland", "https://services.arcgis.com/9tC74aDHuml0x5Yz/arcgis/rest/services/Parcel_join_to_Creek_layer/FeatureServer/0",
+           (37.699, 37.886, -122.356, -122.114),
+           "OWNER_NAME,APN_GROUND,APN_AIR,FULL_SITUS,SITUSCITY_,ASSESSED_V,LAND,IMPROVEMEN",
+           "City of Oakland parcels, 2025 Alameda County roll", build_oakland, OAKLAND_NOTE,
+           where="OWNER_NAME IS NOT NULL"),
     svc("Montana", "https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1",
         (44.3, 49.1, -116.1, -104.0),
         "PARCELID,CountyName,OwnerName,GISAcres,PropType,LegalDescriptionShort,TotalValue,TotalLandValue,TotalBuildingValue,"

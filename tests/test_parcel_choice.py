@@ -46,6 +46,7 @@ def names(lat, lon):
     (38.7275, -120.8264, "El Dorado County", "California"),
     (39.1589, -123.2151, "Mendocino County", "California"),
     (37.4894, -119.9678, "Mariposa County", "California"),
+    (37.9900, -122.1000, "Contra Costa County", "California"),
 ])
 def test_county_file_comes_before_the_statewide_file(lat, lon, county, state):
     order = names(lat, lon)
@@ -390,3 +391,18 @@ def test_a_join_key_of_the_wrong_shape_is_not_sent():
 
     king = next(s for s in brief.SERVICES if s["name"] == "King County")
     asyncio.run(brief.join_layers(Client(), king, {"attributes": {"PIN": "1' OR '1'='1"}}))
+
+
+def test_oakland_names_only_rows_that_carry_an_owner():
+    oak = next(s for s in brief.SERVICES if s["name"] == "Oakland")
+    assert oak["where"] == "OWNER_NAME IS NOT NULL"
+    lines, info = brief.build_oakland({"OWNER_NAME": "CITY OF OAKLAND", "APN_GROUND": "003 006700300",
+                                       "FULL_SITUS": "1 CITY HALL PLZ", "LAND": 1000, "IMPROVEMEN": 2000})
+    assert lines[0] == "Owner of record: City of Oakland."
+    assert any("$2,000" in l for l in lines)
+
+
+def test_contra_costa_names_the_owner():
+    lines, info = brief.build_contra_costa({"P_OWNER_NM": "SAN RAMON CITY OF", "APN": "218080028"})
+    assert lines[0] == "Owner of record: San Ramon City of."
+    assert info["county"] == "Contra Costa"
