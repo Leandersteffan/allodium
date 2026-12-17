@@ -39,19 +39,33 @@ Ten sections. Each names its source. If a service does not answer, that section 
 
 ## Where the holder is connected
 
-Montana, North Carolina, New York, Connecticut, Massachusetts, Wisconsin, Vermont, Florida, Ohio, Arkansas, Texas, and Tennessee name an owner when the file has one. Wisconsin says so when a county withholds the name. Vermont says so when a parcel is not matched to the town grand list. The Tennessee state file leaves out nine counties, among them Davidson, Shelby, Knox, and Hamilton. Minnesota names an owner only in the 60 of 87 counties that publish open parcel data, and a click elsewhere in the state finds no parcel.
+Montana, North Carolina, New York, Connecticut, Massachusetts, Wisconsin, Vermont, Florida, Ohio, Arkansas, Texas, Tennessee, West Virginia, and Mississippi name an owner statewide when the file has one. Wisconsin says so when a county withholds the name. Vermont says so when a parcel is not matched to the town grand list. The Tennessee state file leaves out nine counties, among them Davidson, Shelby, Knox, and Hamilton. Minnesota names an owner only in the 60 of 87 counties that publish open parcel data, and a click elsewhere in the state finds no parcel. West Virginia names the owner and carries no values. The Mississippi file is the August 2024 compilation of county files by MARIS and MDEQ, in a west and an east layer. It is a snapshot, not the live roll, and some counties are thin or missing.
 
-Ohio, Utah, and Texas compile county files, and a county file can be years old. The page shows the date or the tax year when the file gives one.
+Ohio, Utah, Texas, and Mississippi compile county files, and a county file can be years old. The page shows the date or the tax year when the file gives one.
+
+Where a state has no statewide owner file, some county and city files name the owner: Maricopa County in Arizona; Detroit and Macomb County in Michigan; Philadelphia and Montgomery County in Pennsylvania; Lake County in Illinois; St. Louis County and the City of St. Louis in Missouri; Oklahoma, Tulsa, and Canadian counties in Oklahoma; Sioux Falls and Pennington County in South Dakota; Scott County in Iowa; Atlanta, DeKalb County, and Gwinnett County in Georgia; Bernalillo County, Doña Ana County, and the City of Santa Fe in New Mexico; and Washoe County in Nevada. In four states whose statewide file names only a parcel, a county file adds the owner: Laramie County in Wyoming, Marion County (Indianapolis) in Indiana, Cass County in North Dakota, and Prince William County in Virginia. The page keeps each file's word for the person it names. Detroit and Lake County name the taxpayer, Scott County the deed holder, and Pennington County the grantee on the last recorded deed. Atlanta, Bernalillo County, Santa Fe, and Tulsa County are read from a city or regional copy of the assessor's file, so the assessor's own record can be newer.
+
+A county or city file is asked before the statewide file that shares its ground. Each county is searched with a rectangle around it, and a rectangle is not a border. If the county file has no parcel at the point, the click falls through to the statewide file.
+
+Some servers answer a small box but not a point. When a point query comes back empty, the page asks again with a box about 100 m across. It takes the parcel that holds the point. If none does, it shows the nearest parcel, says that it is the nearest, and gives the distance. A parcel that holds the point, from any connected file, beats a nearest parcel.
+
+Maryland's state parcel file has no owner name. The page shows the appraised values and links the SDAT record for the account. That record is the state's own page, and it is where the owner is shown.
 
 In Alaska, Anchorage names the owner. Archived extracts name the owner for Fairbanks North Star, Juneau, and Skagway.
 
-California, Idaho, Washington, Wyoming, Maryland, Virginia, Indiana, and the Sitka archive identify a parcel and leave the name out. The New Jersey file has an owner field, but it was blank at every point tested, so the page says the name is blank. The North Slope archive gives an owner type, such as Federal, and does not name a person.
+California, Idaho, Washington, Wyoming, Virginia, Indiana, Maine, New Hampshire, Delaware, Hawaii, Pennsylvania, and the Sitka archive identify a parcel and leave the name out. The Maine file covers the organized towns, and some towns' parcels are years old. The unorganized territory is in a separate Maine Revenue Services file that is not connected. The Pennsylvania clearinghouse (PASDA) mosaic covers the 40 of 67 counties that send it parcels. Armstrong, Beaver, Cameron, Carbon, Clarion, Clearfield, Clinton, Delaware, Elk, Greene, Huntingdon, Jefferson, Lackawanna, Lawrence, Lebanon, Luzerne, McKean, Northampton, Northumberland, Potter, Schuylkill, Somerset, Sullivan, Susquehanna, Tioga, Wayne, and Westmoreland are not in it. The County of Hawaii file adds land and building values and names a major landholder, such as Govt. State or Kamehameha Schools, when one holds the parcel, and says other for the rest. That class is not the owner of record.
+
+The New Jersey file has an owner field, but it was blank at every point tested, including the State House. The blanks are likely from Daniel's Law, which lets covered people have their names withheld from public records. The page says the name is blank and shows the values. The North Slope archive gives an owner type, such as Federal, and does not name a person.
 
 Utah gives an owner type, such as Private or State, and no name. The type is not from the county roll. UGRC fills it from the statewide land-ownership map at the center of each parcel, and that map tracks federal, state trust, and tribal land and counts city, county, and other government land outside the public-lands inventory as private. So the State Capitol parcel is marked Private. North Dakota gives a parcel and, where a county fills it, an ownership class.
 
-British Columbia gives an owner type: Crown, private, or unclassified. The search covers a box larger than the province, including a strip of Alberta and part of the Alaska panhandle, so a click there can miss. Saskatchewan gives a parcel id and a legal land description, and does not name the owner. New Brunswick, Nova Scotia, and Prince Edward Island give a PID and do not name the owner. The New Brunswick search box also covers part of Maine and Quebec, so a click there can miss.
+British Columbia gives an owner type: Crown, private, or unclassified. The search covers a box larger than the province, including a strip of Alberta and part of the Alaska panhandle, so a click there can miss. Saskatchewan gives a parcel id and a legal land description, and does not name the owner. New Brunswick and Prince Edward Island give a PID and do not name the owner. The New Brunswick search box also covers part of Maine and Quebec, so a click there can miss.
 
-The statewide Alaska file now requires a token, so it is not used. Colorado publishes a statewide parcel service, but it did not answer from the connection used to build this version. Oregon's statewide tax lots are a display map that does not answer a query. The other states are absent because no free statewide service answered a point.
+Nova Scotia's parcel map, the Nova Scotia Property Records Database (NSPRD), is not used. The province publishes it under a restricted map-service licence and sells the data, and nothing in that licence lets a free public site query it and show its PIDs. The open Nova Scotia Crown land file is used instead. It says whether a point is provincial Crown land, held in full or in part by the Department of Natural Resources and Renewables. It names no PID and no private owner, so a click elsewhere in the province says the open data names no parcel.
+
+Ontario, Quebec, and the Prairie provinces have no free owner data. Ontario's parcel fabric is commercial. Quebec's open cadastre gives a lot number and keeps the owner in the paid land register, and its service did not answer from the connection used to build this version. Alberta's provincial parcels are paid. Winnipeg, Calgary, and Edmonton publish assessments without owner names, and those city files are not connected.
+
+The statewide Alaska file now requires a token, so it is not used. Colorado and Nebraska publish statewide parcel services, but both timed out from the connection used to build this version, so neither is connected. Oregon's statewide tax lots are a display map that does not answer a query. Some county files that name owners are left out because of their terms or their age: Bucks County in Pennsylvania says not for commercial use or resale, Linn County in Iowa forbids reproducing its data, DuPage County in Illinois is complete only to 2016, and the free Las Vegas copy of the Clark County roll in Nevada carries data the county sells. The other states are absent because no free statewide service answered a point.
 
 ## What this version does not claim
 
@@ -65,12 +79,17 @@ The statewide Alaska file now requires a token, so it is not used. Colorado publ
 - The flood copy is from about October 2022 and leaves out much of ordinary zone X and open water. An empty result is not a promise of dry ground.
 - A soil model is not a hole dug on the spot.
 - An indigenous-land polygon is an inventory, not a title. An empty result does not mean the land has no indigenous interest.
-- Quebec publishes a name, but that service refused the connection, so it is not used.
+- Quebec's open cadastre gives a lot number, not an owner. Its service did not answer from here, so it is not used.
 - An archived Alaska extract is not the live roll.
-- A Saskatchewan parcel number is not a title, and neither is a PID from New Brunswick, Nova Scotia, or Prince Edward Island.
+- A Saskatchewan parcel number is not a title, and neither is a PID from New Brunswick or Prince Edward Island.
+- A miss in the Nova Scotia Crown land file is not proof of private land. Federal land and land held by other provincial departments are not in that file.
 - An owner type is not an owner. The Utah type comes from a land-ownership map, not the county roll, and it counts city, county, and other government land outside the public-lands inventory as private.
 - A statewide file is a set of county files. Some counties are missing, and some are years old.
-- A tax roll can lag a sale. It shows who was assessed, not the result of a title search.
+- A tax roll can lag a sale. It shows who was assessed, not the result of a title search. A taxpayer, a deed holder, or the grantee on the last deed is not always the owner today.
+- A nearest parcel is not the parcel at the point. The page says when it shows one and how far away it is.
+- A county search box is a rectangle, not the county line. A click just outside a county can fall in its box, and then the statewide file answers or nothing does.
+- A blank New Jersey owner is likely a Daniel's Law redaction. It is not proof that the parcel has no owner.
+- The Mississippi file is a 2024 snapshot with gaps. The Hawaii County major-landholder class is not the owner of record.
 
 ## Run it
 
@@ -94,7 +113,7 @@ Then open http://127.0.0.1:8766. Port 8765 is often already taken, which is why 
 
 ## Tests
 
-The tests cover the check that decides whether an owner of record is a government holder. They need pytest, which is not in `requirements.txt` because the site does not use it:
+The tests cover the check that decides whether an owner of record is a government holder, the order in which county and statewide files are asked, the fall-through from a county file to the statewide one, and the choice of a parcel from a box answer. They do not touch the network. They need pytest, which is not in `requirements.txt` because the site does not use it:
 
 ```
 .venv/bin/python -m pip install pytest
@@ -114,7 +133,7 @@ The code is released under the MIT license. See `LICENSE`. The license does not 
 - Wyoming parcels: https://services3.arcgis.com/r0iJ85SKZ4zAzz3P/arcgis/rest/services/Wyoming_Parcels_for_2026/FeatureServer/0
 - North Carolina parcels: https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer/1
 - Virginia parcels: https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Parcels/FeatureServer/0
-- Maryland parcel boundaries: https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_ParcelBoundaries/MapServer/0
+- Maryland parcel boundaries, values and a link to the SDAT record, no name: https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_ParcelBoundaries/MapServer/0
 - New York tax parcels: https://services6.arcgis.com/EbVsqZ18sv1kVJ3k/arcgis/rest/services/NYS_Tax_Parcels_Public/FeatureServer/1
 - Connecticut parcels and CAMA: https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0
 - Massachusetts property tax parcels: https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0
@@ -139,7 +158,41 @@ The code is released under the MIT license. See `LICENSE`. The license does not 
 - Arkansas GIS Office parcel polygons, owner name: https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Planning_Cadastre/FeatureServer/6
 - TxGIO StratMap land parcels, owner name, read with identify because the layer does not allow a query: https://feature.geographic.texas.gov/arcgis/rest/services/Parcels/stratmap_land_parcels_48_most_recent/MapServer/0
 - GeoNB, Service New Brunswick parcels, PID and no name: https://geonb.snb.ca/arcgis/rest/services/GeoNB_SNB_Parcels/MapServer/0
-- Service Nova Scotia, Nova Scotia Property Records Database map, PID and no name: https://nsgiwa2.novascotia.ca/arcgis/rest/services/PLAN/PLAN_NSPRD_WM84/MapServer/0
+- Nova Scotia Crown land, Open Government Licence - Nova Scotia, provincial Crown land only: https://data.novascotia.ca/resource/3nka-59nz.json
+- West Virginia statewide parcels, WV GIS Technical Center, owner name: https://services.wvgis.wvu.edu/arcgis/rest/services/Planning_Cadastre/WV_Parcels/MapServer/0
+- MARIS and MDEQ Mississippi parcels, August 2024, owner name, west layer: https://gis.mississippi.edu/server/rest/services/Cadastral/MS_Parcels_August_2024/MapServer/1
+- MARIS and MDEQ Mississippi parcels, August 2024, owner name, east layer: https://gis.mississippi.edu/server/rest/services/Cadastral/MS_Parcels_August_2024/MapServer/2
+- FirstMap Delaware state parcels, no name: https://enterprise.firstmap.delaware.gov/arcgis/rest/services/PlanningCadastre/DE_StateParcels/FeatureServer/0
+- NH GRANIT parcel mosaic, no name: https://nhgeodata.unh.edu/nhgeodata/rest/services/CAD/ParcelMosaic/MapServer/1
+- Maine GeoLibrary parcels, organized towns, no name: https://services1.arcgis.com/RbMX0mRVOFNTdLzd/ArcGIS/rest/services/Parcels/FeatureServer/38
+- PASDA Pennsylvania parcels mosaic, 40 of 67 counties, no name: https://services.pasda.psu.edu/server/rest/services/PA_Parcels/MapServer/1
+- Hawaii Statewide GIS Program, statewide tax map keys, no name: https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/25
+- County of Hawaii parcels, major-landholder class and values: https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/5
+- Maricopa County Assessor parcels, owner name: https://gis.mcassessor.maricopa.gov/arcgis/rest/services/Parcels/MapServer/0
+- City of Detroit Assessor parcel file, taxpayer name: https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/parcel_file_current/FeatureServer/0
+- Macomb County tax parcels, owner name: https://services6.arcgis.com/K0qS4r8AEJxrE8em/arcgis/rest/services/Macomb_County_Parcel_Data/FeatureServer/10
+- City of Philadelphia Water Department parcels, owner name: https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/PWD_PARCELS/FeatureServer/0
+- Montgomery County, Pennsylvania, parcels, owner name: https://services1.arcgis.com/kOChldNuKsox8qZD/arcgis/rest/services/Montgomery_County_Parcels/FeatureServer/6
+- Lake County, Illinois, parcel polygons, taxpayer name: https://services3.arcgis.com/HESxeTbDliKKvec2/arcgis/rest/services/OpenData_ParcelPolygons/FeatureServer/0
+- St. Louis County parcel data, owner name: https://services2.arcgis.com/w657bnjzrjguNyOy/arcgis/rest/services/Pardata_Juris/FeatureServer/1
+- City of St. Louis Assessor public parcels, owner name: https://maps8.stlouis-mo.gov/arcgis/rest/services/ASSESSOR/Assessor_Public_Parcels/MapServer/11
+- Oklahoma County tax parcels, owner name: https://services8.arcgis.com/euhkr1dAJeQBIjV0/arcgis/rest/services/TaxParcelsPublics_view/FeatureServer/0
+- Tulsa County Assessor parcels via INCOG, owner name: https://map11.incog.org/arcgis11wa/rest/services/Parcels_TulsaCo/FeatureServer/0
+- Canadian County Assessor parcel data, owner name: https://services2.arcgis.com/0NjdXxmJp53hZWPd/arcgis/rest/services/ParcelDataService_2_view/FeatureServer/3
+- City of Sioux Falls property parcels, CC BY 4.0, owner name: https://gis.siouxfalls.gov/arcgis/rest/services/Data/Property/MapServer/1
+- Rapid City and Pennington County tax parcels, grantee name: https://gis.rcgov.org/server/rest/services/OpenData/TaxParcels/FeatureServer/0
+- Scott County, Iowa, cadastral parcels, deed holder name: https://services.arcgis.com/ovln19YRWV44nBqV/arcgis/rest/services/Cadastral/FeatureServer/3
+- City of Atlanta tax parcels, owner name: https://gis.atlantaga.gov/dpcd/rest/services/AdministrativeArea/TaxParcel/MapServer/0
+- DeKalb County property appraisal parcels, owner name: https://dcgis.dekalbcountyga.gov/hosted/rest/services/PropertyAppraisal/Parcels_IASWorld/FeatureServer/0
+- Gwinnett County parcel owners: https://services3.arcgis.com/RfpmnkSAQleRbndX/ArcGIS/rest/services/Property_and_Tax/FeatureServer/7
+- Bernalillo County Assessor parcels via the City of Albuquerque, owner name: https://abqgis01.cabq.gov/arcgis/rest/services/agis/BaseMapLayers/MapServer/5
+- Doña Ana County Assessor parcels, owner name: https://services7.arcgis.com/JMIoqakAkedEx0oU/arcgis/rest/services/DAC_Parcels/FeatureServer/0
+- City of Santa Fe parcels, owner name: https://gis.santafenm.gov/server/rest/services/Public_Viewer/MapServer/126
+- Washoe County parcels, owner name: https://wcgisweb.washoecounty.us/arcgis/rest/services/OpenData/OpenData/MapServer/0
+- Laramie County Assessor parcels, owner name: https://maps.laramiecounty.com/arcgis/rest/services/features/CountyBaseMapFeatures/MapServer/2
+- Indianapolis and Marion County parcels with owner information: https://gis.indy.gov/server/rest/services/MapIndy/MapIndyProperty/MapServer/10
+- Cass County, North Dakota, tax parcels, owner name: https://gisweb.casscountynd.gov/arcgis/rest/services/OpenData/OpenData/FeatureServer/7
+- Prince William County parcels with CAMA, owner name: https://gisweb.pwcva.gov/arcgis/rest/services/GTS/Cadastral/MapServer/5
 - Government of Prince Edward Island property parcels, PID and no name: https://gis.princeedwardisland.ca/server/rest/services/property_parcels/FeatureServer/0
 - Esri, Impact Observatory, and Microsoft Sentinel-2 10 m land cover: https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/identify
 - Esri copy of FEMA flood zones, reduced set: https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/USA_Flood_Hazard_Reduced_Set_gdb/FeatureServer/0/query
