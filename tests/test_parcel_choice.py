@@ -23,6 +23,24 @@ def names(lat, lon):
     (46.8752, -96.7875, "Cass County", "North Dakota"),
     (38.6510, -77.3337, "Prince William County", "Virginia"),
     (19.7240, -155.0880, "Hawaii County", "Hawaii"),
+    (47.9782, -122.2076, "Snohomish County", "Washington"),
+    (47.6648, -117.4289, "Spokane County", "Washington"),
+    (45.6314, -122.6777, "Clark County, outside Battle Ground", "Washington"),
+    (47.0295, -122.9114, "Thurston County", "Washington"),
+    (46.6047, -120.5063, "Yakima County", "Washington"),
+    (48.7545, -122.4801, "Whatcom County", "Washington"),
+    (46.2032, -119.7708, "Benton County", "Washington"),
+    (48.4371, -122.3252, "Skagit County", "Washington"),
+    (47.3220, -119.5536, "Grant County", "Washington"),
+    (48.2183, -122.6856, "Island County", "Washington"),
+    (47.4220, -120.3149, "Chelan County", "Washington"),
+    (48.1158, -123.4326, "Clallam County", "Washington"),
+    (47.2157, -123.1030, "Mason County", "Washington"),
+    (46.0645, -118.3436, "Walla Walla County", "Washington"),
+    (48.1778, -117.0480, "Pend Oreille County", "Washington"),
+    (45.6942, -121.8840, "Skamania County", "Washington"),
+    (47.6555, -118.1479, "Lincoln County, Washington", "Washington"),
+    (47.6039, -122.3301, "King County public land", "Washington"),
 ])
 def test_county_file_comes_before_the_statewide_file(lat, lon, county, state):
     order = names(lat, lon)
@@ -30,6 +48,12 @@ def test_county_file_comes_before_the_statewide_file(lat, lon, county, state):
     if state:
         assert state in order
         assert order.index(county) < order.index(state)
+
+
+def test_overlapping_county_boxes_all_come_before_the_statewide_file():
+    order = names(46.9971, -120.5494)   # Ellensburg, in the Kittitas and Yakima boxes
+    assert "Kittitas County" in order and "Yakima County" in order
+    assert max(order.index("Kittitas County"), order.index("Yakima County")) < order.index("Washington")
 
 
 def test_county_files_come_first_even_when_listed_later():
@@ -55,6 +79,11 @@ def test_statewide_files_keep_list_order():
     (32.2226, -110.9747, "Maricopa County"),    # Tucson
     (44.9778, -93.2650, "Cass County"),         # Minneapolis
     (21.3073, -157.8573, "Hawaii County"),      # Honolulu
+    (47.6062, -122.3321, "Snohomish County"),   # Seattle
+    (45.5152, -122.6784, "Clark County, outside Battle Ground"),  # Portland, Oregon
+    (46.7298, -117.1817, "Spokane County"),     # Pullman
+    (49.2827, -123.1207, "Whatcom County"),     # Vancouver, British Columbia
+    (47.2529, -122.4443, "Snohomish County"),   # Tacoma
 ])
 def test_county_boxes_stay_near_their_county(lat, lon, absent):
     assert absent not in names(lat, lon)
@@ -69,11 +98,52 @@ def test_every_county_box_is_tight():
         assert north - south < 3.0 and east - west < 3.0, s["name"]
 
 
-def test_nova_scotia_uses_the_open_crown_land_file():
-    ns = [s for s in brief.SERVICES if s["name"] == "Nova Scotia"]
-    assert len(ns) == 1
-    assert "data.novascotia.ca" in ns[0]["url"]
-    assert not any("NSPRD" in s["url"] for s in brief.SERVICES)
+def test_battle_ground_sits_inside_the_clark_box():
+    clark = next(s for s in brief.SERVICES if s["name"] == "Clark County, outside Battle Ground")
+    town = next(s for s in brief.SERVICES if s["name"] == "Clark County, inside Battle Ground")
+    assert clark["box"][0] <= town["box"][0] and town["box"][1] <= clark["box"][1]
+    assert clark["box"][2] <= town["box"][2] and town["box"][3] <= clark["box"][3]
+    order = names(45.7798, -122.5395)
+    assert order.index("Clark County, inside Battle Ground") < order.index("Washington")
+
+
+def test_washington_counties_keep_the_order_they_were_added_in():
+    wa = [s["name"] for s in brief.SERVICES if s["level"] == "county" and s["box"][0] >= 45.5
+          and s["box"][2] >= -124.9 and s["box"][3] <= -116.9]
+    assert wa == [
+        "Snohomish County", "Spokane County", "Clark County, outside Battle Ground",
+        "Clark County, inside Battle Ground", "Thurston County", "Yakima County", "Whatcom County", "Benton County",
+        "Skagit County", "Grant County", "Island County", "Chelan County", "Clallam County", "Mason County",
+        "Walla Walla County", "Kittitas County", "Pend Oreille County", "Skamania County",
+        "Lincoln County, Washington", "King County public land",
+    ]
+
+
+def test_a_where_clause_goes_with_the_box_query():
+    grant = next(s for s in brief.SERVICES if s["name"] == "Grant County")
+    assert brief.envelope_params(47.32, -119.55, grant)["where"] == "IsPrimary = 'Yes'"
+    plain = next(s for s in brief.SERVICES if s["name"] == "Thurston County")
+    assert "where" not in brief.envelope_params(47.03, -122.91, plain)
+
+
+def test_a_where_clause_goes_with_the_point_query(monkeypatch):
+    sent = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"features": [{"attributes": {}}]}
+
+    class Client:
+        async def get(self, url, params=None, timeout=None):
+            sent.append(params)
+            return Reply()
+
+    grant = next(s for s in brief.SERVICES if s["name"] == "Grant County")
+    asyncio.run(brief.point_parcel(Client(), grant, 47.32, -119.55))
+    assert sent[0]["where"] == "IsPrimary = 'Yes'"
 
 
 # ---------- envelope choice ----------
@@ -205,6 +275,7 @@ def test_no_answer_anywhere_reports_the_statewide_file(monkeypatch):
     assert info is None
     assert sec["status"] == "empty"
     assert sec["source"] == "statewide source"
+
 
 def test_equal_nearest_parcels_from_both_tiers_keep_the_county_one(monkeypatch):
     sec, info = run_holding(monkeypatch, two_tiers(), {

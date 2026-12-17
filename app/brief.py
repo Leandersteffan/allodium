@@ -62,6 +62,9 @@ PUBLIC_OWNER = re.compile("|".join([
     r"^(the )?(city|town|village|township|borough|county|parish) of\b", r"^(the )?city and county of\b",
     r"^[a-z .'-]+ (county|parish|township|borough)$", r"\bcounty (board|commission|commissioners)\b",
     r"^[a-z .'-]+ (city|town|village|county) of$", r"^[a-z .'-]+ county " + US_STATE + "$",
+    # Washington rolls put the place first and a department after: SEATTLE CITY OF FAS, KING COUNTY-FMD FACILITIES
+    r"^[a-z .']+ (city|town|county) of\b", r"^[a-z .']+ county ?- ?(?!wide)[a-z]",
+    r"^[a-z .']+ county (& )?(internal services|facilities|courthouse|public works)\b",
     r"\bboard of county commissioners\b", r"\bboard of (county )?supervisors\b", r"\bcity corp(oration)?$",
     r"\bschool district\b", r"\b(jr |junior |community )?college dist(rict)?\b", r"\bisd\b", r"\bboard of education\b", r"\bschool board\b", r"\bpublic schools\b",
     r"\b(housing|port|transit|airport|turnpike|water|sewer|building) auth(ority)?\b", r"\bwater management district\b",
@@ -1506,6 +1509,241 @@ def build_pei(a):
     return lines, {"owner": None, "parcel": pid}
 
 
+def parcel_lines(owner, label, addr, acres, parcel, parcel_label):
+    """The lines most county files share: who, where, how big, and the file's own parcel number."""
+    lines = owner_lines(owner, label)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"{parcel_label}: {parcel}.")
+    return lines
+
+
+def name_from(*parts):
+    """A name kept in separate fields, such as last and first, joined in the file's order."""
+    return " ".join(str(p) for p in (clean(x) for x in parts) if p)
+
+
+def build_snohomish(a):
+    raw = clean(a.get("ownername")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("parcel_id")), num(a.get("gis_acres"))
+    addr = join_nonblank(one_line(a.get("situsline1")), tc(a.get("situscity")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market total value", a.get("mkttl")), ("Market land value", a.get("mklnd")),
+                          ("Market improvement value", a.get("mkimp"))], a.get("tax_year"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Snohomish",
+                   "acres": acres}
+
+
+def build_spokane(a):
+    raw = clean(a.get("owner_name")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("parcel")), num(a.get("acreage"))
+    addr = join_nonblank(one_line(a.get("site_address")), tc(a.get("site_city")))
+    use = clean(a.get("prop_use_desc"))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    if use:
+        lines.append(f"Property use: {use}.")
+    lines += value_lines([("Assessed value", a.get("assessed_amt")), ("Taxable value", a.get("taxable_amt")),
+                          ("Market land value", a.get("mkt_value_land")),
+                          ("Market improvement value", a.get("mkt_value_impvt"))], a.get("tax_year"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Spokane",
+                   "acres": acres, "type": use}
+
+
+def build_clark(a):
+    raw = clean(a.get("Owner")) or ""
+    owner, account, acres = tc(raw), clean(a.get("serial_num")), num(a.get("Assr_Ac"))
+    addr = one_line(a.get("SitAddrs"))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, account, "Account")
+    lines += value_lines([("Total property value", a.get("TotProp")), ("Land value", a.get("LandVal")),
+                          ("Building value", a.get("BldVl"))], a.get("AvYear"))
+    published = as_of(a.get("PublishDt"))
+    if published:
+        lines.append(f"The county published this record in {published}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": account, "address": addr, "county": "Clark",
+                   "acres": acres}
+
+
+def build_thurston(a):
+    raw = clean(a.get("OWNER_NAME")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("PARCEL_NO")), num(a.get("TOTAL_ACRES"))
+    addr = join_nonblank(one_line(a.get("SITUS_STRE")), tc(a.get("SITUS_CITY")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Total value", a.get("TOTAL_VALUE")), ("Land value", a.get("LAND_VALUE")),
+                          ("Building value", a.get("BLDG_VALUE")), ("Taxable value", a.get("TAXABLE"))])
+    lines += sale_lines(a.get("SALE_PRICE"), day(a.get("SALE_DATE")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Thurston",
+                   "acres": acres}
+
+
+def build_yakima(a):
+    raw = clean(a.get("ORG_NAME")) or name_from(a.get("LAST_NAME"), a.get("FIRST_NAME"), a.get("MIDDLE_NAME"))
+    owner, parcel, acres = tc(raw), clean(a.get("ASSESSOR_N")), num(a.get("ACRES"))
+    addr = join_nonblank(one_line(a.get("SITUS_ADDR")), tc(a.get("SITUS_CITY")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market land value", a.get("MKT_LAND")), ("Market improvement value", a.get("MKT_IMPVT"))],
+                         a.get("TAX_YEAR"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Yakima",
+                   "acres": acres}
+
+
+def build_whatcom(a):
+    raw = clean(a.get("title_owner_name")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("geo_id")), num(a.get("legal_acreage"))
+    street = join_nonblank(one_line(" ".join(str(clean(a.get(k)) or "") for k in
+                                            ("situs_num", "situs_street_prefix", "situs_street"))),
+                           tc(a.get("situs_city")))
+    use = tc(a.get("property_use_description"))
+    lines = parcel_lines(owner, "Title owner", street, acres, parcel, "Parcel number")
+    if use:
+        lines.append(f"Property use: {use}.")
+    lines += value_lines([("Market value", a.get("market")), ("Market land value", a.get("market_land_val")),
+                          ("Market improvement value", a.get("market_improvement_val")),
+                          ("Taxable value", a.get("taxable_val_total"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": street, "county": "Whatcom",
+                   "acres": acres, "type": use}
+
+
+def build_benton(a):
+    raw = clean(a.get("owner_name")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("Parcel_ID")), num(a.get("legal_acres"))
+    addr = one_line(a.get("situs_address"))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Appraised value", a.get("appraised_val")), ("Land value", a.get("LandVal")),
+                          ("Improvement value", a.get("imprv_val"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Benton",
+                   "acres": acres}
+
+
+def build_skagit(a):
+    raw = clean(a.get("OwnerName")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("PARCELID")), num(a.get("Acres"))
+    street = one_line(f"{clean(a.get('SitusStNo')) or ''} {clean(a.get('SitusStName')) or ''}")
+    addr = join_nonblank(street, one_line(a.get("SitusCSZ")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Total market value", a.get("TotalMktValue")), ("Building value", a.get("BuildingValue")),
+                          ("Assessed value", a.get("AssessedValue")), ("Taxable value", a.get("TaxableValue"))],
+                         a.get("TaxYear"))
+    lines += sale_lines(a.get("SalePrice"), day(a.get("SaleDate")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Skagit",
+                   "acres": acres}
+
+
+def build_grant(a):
+    raw = clean(a.get("OwnerName")) or ""
+    owner, parcel = tc(raw), clean(a.get("PARCEL"))
+    lines = parcel_lines(owner, "Title owner", None, None, parcel, "Parcel number")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "county": "Grant"}
+
+
+def build_island(a):
+    raw = clean(a.get("taxpayer")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("ParcelNo")), num(a.get("legal_acreage")) or num(a.get("GIS_Acres"))
+    addr = join_nonblank(one_line(a.get("physical_addr")), tc(a.get("physical_addr_city")))
+    lines = parcel_lines(owner, "Taxpayer of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market value", a.get("market_value")), ("Land value", a.get("land_value")),
+                          ("Improvement value", a.get("improvement_value")), ("Assessed value", a.get("assessed_value"))],
+                         a.get("appraisal_year"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Island",
+                   "acres": acres}
+
+
+def build_chelan(a):
+    raw = clean(a.get("sde_CHELAN_PACS_TABLE_Owner_Nam")) or ""
+    owner, parcel = tc(raw), clean(a.get("sde_CHELAN_PACS_TABLE_Geo_ID"))
+    acres = num(a.get("sde_CHELAN_PACS_TABLE_Acres"))
+    addr = one_line(a.get("sde_CHELAN_PACS_TABLE_Site_Addr")) or one_line(a.get("SG_Address"))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    pulled = as_of(a.get("pulldate"))
+    if pulled:
+        lines.append(f"The city copied this record from the county assessor in {pulled}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Chelan",
+                   "acres": acres}
+
+
+def build_clallam(a):
+    raw = clean(a.get("OWNER")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("PNUM")), num(a.get("ACRES_GIS"))
+    street = one_line(" ".join(str(clean(a.get(k)) or "") for k in ("SITUS_ADDR", "SITUS_DIR", "SITUS_RD", "SITUS_EXT")))
+    addr = join_nonblank(street, tc(a.get("SITUS_CITY")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market value", a.get("MKT_VALUE")), ("Land value", a.get("VALUE_LAND")),
+                          ("Improvement value", a.get("VALUE_IMPR"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Clallam",
+                   "acres": acres}
+
+
+def build_mason(a):
+    raw = name_from(a.get("LAST_NAME"), a.get("FIRST_NAME"))
+    owner, parcel, acres = tc(raw), clean(a.get("PIN")), num(a.get("TOT_ACRES"))
+    addr = one_line(a.get("SITUS_ADDR"))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market value", a.get("MARKET_VAL")), ("Market land value", a.get("MARKET_LV")),
+                          ("Market building value", a.get("MARKET_BV")), ("Assessed value", a.get("ASSESS_VAL"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Mason",
+                   "acres": acres}
+
+
+def build_walla_walla(a):
+    raw = clean(a.get("py_owner_name")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("geo_id")), num(a.get("legal_acreage"))
+    addr = one_line(a.get("full_situs"))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market value", a.get("market")), ("Appraised value", a.get("appraised_val"))],
+                         a.get("prop_val_yr"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Walla Walla",
+                   "acres": acres}
+
+
+def build_kittitas(a):
+    raw = clean(a.get("t2_Owner")) or ""
+    owner, parcel = tc(raw), clean(a.get("t2_parcelNumber")) or clean(a.get("PARCELID"))
+    lines = parcel_lines(owner, "Owner of record", None, None, parcel, "Parcel number")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "county": "Kittitas"}
+
+
+def build_pend_oreille(a):
+    raw = clean(a.get("ownr_nm")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("geo_id")), num(a.get("legal_ac")) or num(a.get("gis_acreage"))
+    street = one_line(" ".join(str(clean(a.get(k)) or "") for k in ("situs_num", "situs_pref", "situs_st", "situs_sufi")))
+    addr = join_nonblank(street, tc(a.get("situs_city")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market value", a.get("market")), ("Market land value", a.get("lnd_mkt_vl")),
+                          ("Improvement value", a.get("imprv_val"))], a.get("prop_val_y"))
+    lines += sale_lines(a.get("sl_price"), day(a.get("sl_dt")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Pend Oreille",
+                   "acres": acres}
+
+
+def build_skamania(a):
+    raw = name_from(a.get("OwnerLast"), a.get("OwnerFirst"))
+    owner, parcel, acres = tc(raw), clean(a.get("PARCEL_ID")), num(a.get("DeedAcres")) or num(a.get("GIS_Acre"))
+    addr = one_line(a.get("Situs"))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "Parcel number")
+    lines += value_lines([("Market value", a.get("MrkTotVal")), ("Market land value", a.get("MrkLndVal")),
+                          ("Market improvement value", a.get("MrkImpVal")), ("Assessed value", a.get("AssTotVal"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Skamania",
+                   "acres": acres}
+
+
+def build_lincoln_wa(a):
+    raw = (clean(a.get("TitleOwner")) or "").rstrip(" ,")
+    owner, parcel, addr = tc(raw), clean(a.get("ParcelNum")), one_line(a.get("Situs"))
+    lines = parcel_lines(owner, "Title owner", addr, None, parcel, "Parcel number")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Lincoln"}
+
+
+def build_king_public(a):
+    raw = clean(a.get("KCTP_NAME")) or ""
+    owner, parcel = tc(raw), clean(a.get("PIN"))
+    addr = join_nonblank(one_line(a.get("ADDR_FULL")), tc(a.get("CTYNAME")))
+    lines = parcel_lines(owner, "Taxpayer of record", addr, None, parcel, "Parcel number")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "King"}
+
+
+
 ARCHIVE_NOTE = "This is an archived borough extract, not the live assessor roll."
 NORTH_SLOPE_NOTE = (
     "This is an archived borough extract, not the live assessor roll. "
@@ -1596,20 +1834,43 @@ PA_NOTE = (
     "Philadelphia's parcels carry no usable id there."
 )
 PEI_NOTE = "The public Prince Edward Island file identifies the parcel by PID. It does not name the owner."
+SPOKANE_NOTE = (
+    "This is the City of Spokane copy of the Spokane County parcels. "
+    "The city names the service as a test, so it can change without notice."
+)
+CLARK_NOTE = "This is the City of Battle Ground copy of the Clark County taxlots, under the county's data-use terms."
+GRANT_NOTE = "The Grant County file names the title owner. It carries no values, and it was last updated in October 2023."
+CHELAN_NOTE = "This is the City of Wenatchee copy of the Chelan County assessor record. It carries no values."
+CLALLAM_NOTE = "The Clallam County file does not say when its records were last updated."
+MASON_NOTE = "The Mason County file was last updated in January 2024."
+KITTITAS_NOTE = (
+    "This is a Kittitas County water-bank assessment layer from 2022, not the live roll. It carries no values."
+)
+LINCOLN_WA_NOTE = (
+    "The Lincoln County file names the title owner and carries no values. "
+    "The service does not say who publishes it."
+)
+KING_PUBLIC_NOTE = (
+    "King County's publicly owned lands layer names the taxpayer only where it is a public body. "
+    "King County publishes no owner name for other parcels."
+)
+
 
 
 def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True, identify=False,
-        level="state", socrata=False, miss=None, roll=True, envelope_first=False):
+        level="state", socrata=False, miss=None, roll=True, envelope_first=False, where=None):
     """limit=False leaves out resultRecordCount, which some hosts reject on a point query.
     identify=True asks the map service to identify, for a layer that does not allow a query.
     level="county" puts a county or city file ahead of the statewide files that share its box.
     socrata=True queries a Socrata dataset with an intersects filter instead of an ArcGIS layer.
     miss replaces the general sentence when the file has nothing at the point.
     roll=False leaves out the tax-roll sentence, for a file that is not a tax roll.
-    envelope_first=True skips the point query, for a server where a point is slow or misses and a small box is not."""
+    envelope_first=True skips the point query, for a server where a point is slow or misses and a small box is not.
+    where narrows a query layer to some rows, for a file that keeps several rows for one parcel."""
     return {"name": name, "url": url, "box": box, "fields": fields, "source": source,
             "build": build, "note": note, "wkid": wkid, "limit": limit, "identify": identify,
-            "level": level, "socrata": socrata, "miss": miss, "roll": roll, "envelope_first": envelope_first}
+            "level": level, "socrata": socrata, "miss": miss, "roll": roll, "envelope_first": envelope_first,
+            "where": where}
 
 
 def county(name, url, box, fields, source, build, note=None, **kw):
@@ -1727,6 +1988,95 @@ SERVICES = [
            (18.89, 20.28, -156.08, -154.78),
            "tmk_txt,majorowner,taxacres,landvalue,landexempt,bldgvalue,bldgexempt",
            "County of Hawaii parcels, via the Hawaii Statewide GIS Program", build_hawaii_county, HI_COUNTY_NOTE),
+    county("Snohomish County", "https://gis.snoco.org/host/rest/services/Hosted/CADASTRAL__parcels/FeatureServer/0",
+           (47.775, 48.299, -122.459, -120.907),
+           "ownername,parcel_id,situsline1,situscity,gis_acres,mkttl,mklnd,mkimp,tax_year",
+           "Snohomish County Assessor parcels", build_snohomish),
+    county("Spokane County",
+           "https://services.arcgis.com/3PDwyTturHqnGCu0/arcgis/rest/services/CRM_WM_Dynamic_HostedTest/FeatureServer/8",
+           (47.259, 48.048, -117.824, -117.039),
+           ("owner_name,parcel,site_address,site_city,acreage,prop_use_desc,assessed_amt,taxable_amt,mkt_value_land,"
+            "mkt_value_impvt,tax_year"),
+           "Spokane County tax parcels, via the City of Spokane", build_spokane, SPOKANE_NOTE),
+    county("Clark County, outside Battle Ground",
+           "https://services6.arcgis.com/EryudxPhATqan49t/arcgis/rest/services/Taxlots_OutsideBG/FeatureServer/0",
+           (45.543, 46.06, -122.796, -122.244),
+           "Owner,serial_num,SitAddrs,Assr_Ac,TotProp,LandVal,BldVl,AvYear,PublishDt",
+           "Clark County taxlots, via the City of Battle Ground", build_clark, CLARK_NOTE),
+    county("Clark County, inside Battle Ground",
+           "https://services6.arcgis.com/EryudxPhATqan49t/arcgis/rest/services/Taxlots_InsideBG/FeatureServer/0",
+           (45.744, 45.808, -122.581, -122.5),
+           "Owner,serial_num,SitAddrs,Assr_Ac,TotProp,LandVal,BldVl,AvYear,PublishDt",
+           "Clark County taxlots, via the City of Battle Ground", build_clark, CLARK_NOTE),
+    county("Thurston County", "https://tconline.co.thurston.wa.us/server/rest/services/Common_Layers/Parcels/FeatureServer/4",
+           (46.762, 47.195, -123.204, -122.203),
+           "OWNER_NAME,PARCEL_NO,SITUS_STRE,SITUS_CITY,TOTAL_ACRES,TOTAL_VALUE,LAND_VALUE,BLDG_VALUE,TAXABLE,SALE_PRICE,SALE_DATE",
+           "Thurston County parcels", build_thurston),
+    county("Yakima County", "https://maps.yakimacounty.us/server/rest/services/Assessor/Taxlots/MapServer/2",
+           (46.04, 47.089, -121.524, -119.865),
+           "ORG_NAME,LAST_NAME,FIRST_NAME,MIDDLE_NAME,ASSESSOR_N,SITUS_ADDR,SITUS_CITY,ACRES,MKT_LAND,MKT_IMPVT,TAX_YEAR",
+           "Yakima County Assessor taxlots", build_yakima),
+    county("Whatcom County",
+           "https://wcgis.whatcomcounty.us/arcgis/rest/services/EnterprisePublishing/WhatcomCo_Property/MapServer/2",
+           (48.625, 49.003, -123.323, -120.655),
+           ("title_owner_name,geo_id,situs_num,situs_street_prefix,situs_street,situs_city,legal_acreage,"
+            "property_use_description,market,market_land_val,market_improvement_val,taxable_val_total"),
+           "Whatcom County Assessor tax parcels", build_whatcom),
+    county("Benton County", "https://services7.arcgis.com/NURlY7V8UHl6XumF/arcgis/rest/services/Parcels_and_Assess/FeatureServer/0",
+           (45.836, 46.728, -119.877, -118.941),
+           "owner_name,Parcel_ID,situs_address,legal_acres,appraised_val,LandVal,imprv_val",
+           "Benton County parcels and assessment", build_benton),
+    county("Skagit County", "https://geo.skagitcountywa.gov/server/rest/services/Assessor/PropertyMap/MapServer/5",
+           (48.295, 48.658, -122.765, -120.686),
+           ("OwnerName,PARCELID,SitusStNo,SitusStName,SitusCSZ,Acres,TotalMktValue,BuildingValue,AssessedValue,"
+            "TaxableValue,TaxYear,SalePrice,SaleDate"),
+           "Skagit County Assessor tax parcels", build_skagit),
+    county("Grant County", "https://services2.arcgis.com/hQZvdtFxRzJpMtdS/arcgis/rest/services/Parcel_Owner_Names/FeatureServer/0",
+           (46.625, 47.963, -120.043, -118.972), "OwnerName,PARCEL",
+           "Grant County parcel owner names", build_grant, GRANT_NOTE, where="IsPrimary = 'Yes'"),
+    county("Island County", "https://services6.arcgis.com/Q2crTJYujvn27IJC/arcgis/rest/services/Parcels/FeatureServer/0",
+           (47.828, 48.418, -122.864, -122.328),
+           ("taxpayer,ParcelNo,physical_addr,physical_addr_city,legal_acreage,GIS_Acres,market_value,land_value,"
+            "improvement_value,assessed_value,appraisal_year"),
+           "Island County Assessor parcels", build_island, TAXPAYER_NOTE),
+    county("Chelan County",
+           "https://services1.arcgis.com/yRJwhpord26CsXKm/arcgis/rest/services/Public_Assessor_Information/FeatureServer/0",
+           (47.26, 48.551, -121.181, -119.859),
+           ("sde_CHELAN_PACS_TABLE_Owner_Nam,sde_CHELAN_PACS_TABLE_Geo_ID,sde_CHELAN_PACS_TABLE_Acres,"
+            "sde_CHELAN_PACS_TABLE_Site_Addr,SG_Address,pulldate"),
+           "Chelan County assessor information, via the City of Wenatchee", build_chelan, CHELAN_NOTE),
+    county("Clallam County", "https://services8.arcgis.com/noCZ2SM2C0rVag8y/arcgis/rest/services/Parcels_agol/FeatureServer/4",
+           (47.866, 48.5, -124.849, -122.896),
+           "OWNER,PNUM,SITUS_ADDR,SITUS_DIR,SITUS_RD,SITUS_EXT,SITUS_CITY,ACRES_GIS,MKT_VALUE,VALUE_LAND,VALUE_IMPR",
+           "Clallam County parcels", build_clallam, CLALLAM_NOTE),
+    county("Mason County", "https://services2.arcgis.com/jJDDJN0XbP5tQU8H/arcgis/rest/services/Public_Map_Viewer/FeatureServer/18",
+           (47.082, 47.608, -123.507, -122.8),
+           "LAST_NAME,FIRST_NAME,PIN,SITUS_ADDR,TOT_ACRES,MARKET_VAL,MARKET_LV,MARKET_BV,ASSESS_VAL",
+           "Mason County public map viewer parcels", build_mason, MASON_NOTE),
+    county("Walla Walla County", "https://services8.arcgis.com/COL6rRPkF9w28VGX/arcgis/rest/services/Tax_Parcels/FeatureServer/0",
+           (45.999, 46.607, -119.042, -117.991),
+           "py_owner_name,geo_id,full_situs,legal_acreage,market,appraised_val,prop_val_yr",
+           "Walla Walla County tax parcels", build_walla_walla),
+    county("Kittitas County", "https://services.arcgis.com/eSnyVpqwqWBADfzp/arcgis/rest/services/Final_Assessment_Layer/FeatureServer/0",
+           (46.736, 47.598, -121.466, -119.925), "t2_Owner,t2_parcelNumber,PARCELID",
+           "Kittitas County water bank assessment layer", build_kittitas, KITTITAS_NOTE),
+    county("Pend Oreille County",
+           "https://services1.arcgis.com/o3wuEYcU5N00WpI1/arcgis/rest/services/PendOreilleCountyParcels/FeatureServer/0",
+           (48.045, 49.001, -117.63, -117.032),
+           ("ownr_nm,geo_id,situs_num,situs_pref,situs_st,situs_sufi,situs_city,legal_ac,gis_acreage,market,lnd_mkt_vl,"
+            "imprv_val,prop_val_y,sl_price,sl_dt"),
+           "Pend Oreille County parcels", build_pend_oreille),
+    county("Skamania County", "https://services3.arcgis.com/uKh72TYBlxpm42Cm/arcgis/rest/services/Parcel/FeatureServer/0",
+           (45.548, 46.389, -122.251, -121.514),
+           "OwnerLast,OwnerFirst,PARCEL_ID,Situs,DeedAcres,GIS_Acre,MrkTotVal,MrkLndVal,MrkImpVal,AssTotVal",
+           "Skamania County parcels", build_skamania),
+    county("Lincoln County, Washington", "https://services3.arcgis.com/caAn57sZq4ktyly4/arcgis/rest/services/Parcel/FeatureServer/0",
+           (47.26, 47.958, -118.98, -117.819), "TitleOwner,ParcelNum,Situs",
+           "Lincoln County, Washington, parcels", build_lincoln_wa, LINCOLN_WA_NOTE),
+    county("King County public land",
+           "https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/7",
+           (47.084, 47.781, -122.542, -121.065), "KCTP_NAME,PIN,ADDR_FULL,CTYNAME",
+           "King County publicly owned lands", build_king_public, KING_PUBLIC_NOTE),
     svc("Montana", "https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1",
         (44.3, 49.1, -116.1, -104.0),
         "PARCELID,CountyName,OwnerName,GISAcres,PropType,LegalDescriptionShort,TotalValue,TotalLandValue,TotalBuildingValue,"
@@ -2096,6 +2446,8 @@ def envelope_params(lat, lon, s, half_m=ENVELOPE_M):
     }
     if s["limit"]:
         params["resultRecordCount"] = 50
+    if s.get("where"):
+        params["where"] = s["where"]
     return params
 
 
@@ -2156,6 +2508,8 @@ async def point_parcel(client, s, lat, lon):
         params = point_params(lat, lon, s["fields"])
     if s["limit"]:
         params["resultRecordCount"] = 1
+    if s.get("where"):
+        params["where"] = s["where"]
     r = await client.get(url, params=params, timeout=50)
     r.raise_for_status()
     data = r.json()
@@ -2174,6 +2528,8 @@ async def point_parcel(client, s, lat, lon):
             params = point_params(pt["y"], pt["x"], s["fields"], wkid)
             if s["limit"]:
                 params["resultRecordCount"] = 1
+            if s.get("where"):
+                params["where"] = s["where"]
             r = await client.get(url, params=params, timeout=50)
             r.raise_for_status()
             data = r.json()
