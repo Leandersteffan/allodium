@@ -45,6 +45,12 @@ Ohio, Utah, Texas, and Mississippi compile county files, and a county file can b
 
 Where a state has no statewide owner file, some county and city files name the owner: Maricopa County in Arizona; Detroit and Macomb County in Michigan; Philadelphia and Montgomery County in Pennsylvania; Lake County in Illinois; St. Louis County and the City of St. Louis in Missouri; Oklahoma, Tulsa, and Canadian counties in Oklahoma; Sioux Falls and Pennington County in South Dakota; Scott County in Iowa; Atlanta, DeKalb County, and Gwinnett County in Georgia; Bernalillo County, Doña Ana County, and the City of Santa Fe in New Mexico; and Washoe County in Nevada. In four states whose statewide file names only a parcel, a county file adds the owner: Laramie County in Wyoming, Marion County (Indianapolis) in Indiana, Cass County in North Dakota, and Prince William County in Virginia. The page keeps each file's word for the person it names. Detroit and Lake County name the taxpayer, Scott County the deed holder, and Pennington County the grantee on the last recorded deed. Atlanta, Bernalillo County, Santa Fe, and Tulsa County are read from a city or regional copy of the assessor's file, so the assessor's own record can be newer.
 
+Washington's public statewide file leaves the owner name out. The state's parcel project collects the counties' names, and its public copy removes them. Eighteen county files put a name back: Snohomish, Spokane, Clark, Thurston, Yakima, Whatcom, Benton, Skagit, Grant, Island, Chelan, Clallam, Mason, Walla Walla, Kittitas, Pend Oreille, Skamania, and Lincoln. Together they hold about 46% of the state's people (2020 census). Most of them also carry values. Spokane, Clark, and Chelan are read from a city copy of the county file: Spokane's is a City of Spokane service the city names as a test, Clark's is the City of Battle Ground copy in two layers (inside and outside the city), and Chelan's is the City of Wenatchee copy. Island names the taxpayer. Grant was last updated in October 2023, Mason in January 2024, and Kittitas is a 2022 water-bank layer, not the live roll. Clallam does not date its records, and the Lincoln service does not say who publishes it.
+
+King, Pierce, and Kitsap counties, about 45% of Washington, publish no owner name in a free public service. King publishes one partial layer, its publicly owned lands, which names the taxpayer where that taxpayer is a public body, such as the City of Seattle. A click on other King land falls through to the statewide file. King's layer of recent sales names private buyers, and it is not connected. Everywhere in Washington, the statewide file links the county's own page for the parcel. Where that page was seen to name someone, at a government parcel, the link says so: the owner of record in Island, Jefferson, San Juan, Skagit, Thurston, Wahkiakum, Walla Walla, and Whatcom, and the taxpayer in King and Kitsap (and in Klickitat, on the treasurer's page). Elsewhere the link only says it is the county assessor's page. Some of those pages refused or timed out from here, some ask you to accept terms first, and some draw the record with a script.
+
+California's public statewide file leaves the owner name out as well, and most counties keep names out of their free services, among them Los Angeles, Orange, Santa Clara, Alameda, and Sacramento. Five county files name the owner: San Diego, San Bernardino, El Dorado, Mendocino, and Mariposa, about 15% of the state's people. San Diego's is the assessor parcel layer in the county's planning service. San Bernardino's is a county layer kept for its permit system, so it can change without notice. El Dorado's is a November 2022 snapshot. Copies of other counties' rolls made by consultants, fire-safe councils, and land trusts (Riverside, Sonoma, Solano, Placer, and Butte among them) are left out, because their age and licence are unclear, and the Solano copy is licensed data. A Yolo County layer with owner names is left out too. It is named as internal, and the county's public parcel layers leave the names out.
+
 A county or city file is asked before the statewide file that shares its ground. Each county is searched with a rectangle around it, and a rectangle is not a border. If the county file has no parcel at the point, the click falls through to the statewide file.
 
 Some servers answer a small box but not a point. When a point query comes back empty, the page asks again with a box about 100 m across. It takes the parcel that holds the point. If none does, it shows the nearest parcel, says that it is the nearest, and gives the distance. A parcel that holds the point, from any connected file, beats a nearest parcel.
@@ -53,7 +59,7 @@ Maryland's state parcel file has no owner name. The page shows the appraised val
 
 In Alaska, Anchorage names the owner. Archived extracts name the owner for Fairbanks North Star, Juneau, and Skagway.
 
-California, Idaho, Washington, Wyoming, Virginia, Indiana, Maine, New Hampshire, Delaware, Hawaii, Pennsylvania, and the Sitka archive identify a parcel and leave the name out. The Maine file covers the organized towns, and some towns' parcels are years old. The unorganized territory is in a separate Maine Revenue Services file that is not connected. The Pennsylvania clearinghouse (PASDA) mosaic covers the 40 of 67 counties that send it parcels. Armstrong, Beaver, Cameron, Carbon, Clarion, Clearfield, Clinton, Delaware, Elk, Greene, Huntingdon, Jefferson, Lackawanna, Lawrence, Lebanon, Luzerne, McKean, Northampton, Northumberland, Potter, Schuylkill, Somerset, Sullivan, Susquehanna, Tioga, Wayne, and Westmoreland are not in it. The County of Hawaii file adds land and building values and names a major landholder, such as Govt. State or Kamehameha Schools, when one holds the parcel, and says other for the rest. That class is not the owner of record.
+The statewide files for California, Idaho, Washington, Wyoming, Virginia, Indiana, Maine, New Hampshire, Delaware, Hawaii, and Pennsylvania, and the Sitka archive, identify a parcel and leave the name out. In California and Washington a county file adds the name where one is connected. The Maine file covers the organized towns, and some towns' parcels are years old. The unorganized territory is in a separate Maine Revenue Services file that is not connected. The Pennsylvania clearinghouse (PASDA) mosaic covers the 40 of 67 counties that send it parcels. Armstrong, Beaver, Cameron, Carbon, Clarion, Clearfield, Clinton, Delaware, Elk, Greene, Huntingdon, Jefferson, Lackawanna, Lawrence, Lebanon, Luzerne, McKean, Northampton, Northumberland, Potter, Schuylkill, Somerset, Sullivan, Susquehanna, Tioga, Wayne, and Westmoreland are not in it. The County of Hawaii file adds land and building values and names a major landholder, such as Govt. State or Kamehameha Schools, when one holds the parcel, and says other for the rest. That class is not the owner of record.
 
 The New Jersey file has an owner field, but it was blank at every point tested, including the State House. The blanks are likely from Daniel's Law, which lets covered people have their names withheld from public records. The page says the name is blank and shows the values. The North Slope archive gives an owner type, such as Federal, and does not name a person.
 
@@ -90,6 +96,8 @@ The statewide Alaska file now requires a token, so it is not used. Colorado and 
 - A county search box is a rectangle, not the county line. A click just outside a county can fall in its box, and then the statewide file answers or nothing does.
 - A blank New Jersey owner is likely a Daniel's Law redaction. It is not proof that the parcel has no owner.
 - The Mississippi file is a 2024 snapshot with gaps. The Hawaii County major-landholder class is not the owner of record.
+- An empty King County public-lands answer does not mean the land is private. It means the layer has no public taxpayer there.
+- A link to a Washington county page is not an owner. The page can change, and some pages show the taxpayer, not the owner.
 
 ## Run it
 
@@ -113,7 +121,7 @@ Then open http://127.0.0.1:8766. Port 8765 is often already taken, which is why 
 
 ## Tests
 
-The tests cover the check that decides whether an owner of record is a government holder, the order in which county and statewide files are asked, the fall-through from a county file to the statewide one, and the choice of a parcel from a box answer. They do not touch the network. They need pytest, which is not in `requirements.txt` because the site does not use it:
+The tests cover the check that decides whether an owner of record is a government holder, the order in which county and statewide files are asked, the fall-through from a county file to the statewide one, the choice of a parcel from a box answer, and the label on a Washington county page link. They do not touch the network. They need pytest, which is not in `requirements.txt` because the site does not use it:
 
 ```
 .venv/bin/python -m pip install pytest
@@ -129,7 +137,7 @@ The code is released under the MIT license. See `LICENSE`. The license does not 
 - Montana cadastral parcels: https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1/query
 - California statewide parcels: https://bz1uwWPKUInZBK94.svcs5.arcgis.com/bz1uwWPKUInZBK94/arcgis/rest/services/CA_Statewide_Parcels_Public_view/FeatureServer/0
 - Idaho public parcels: https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/Public_Idaho_Parcels_/FeatureServer/7
-- Washington parcels: https://services.arcgis.com/jsIt88o09Q0r1j8h/arcgis/rest/services/Current_Parcels/FeatureServer/0
+- Washington State parcels, public copy with the names removed, and a link to each county's parcel page: https://services.arcgis.com/jsIt88o09Q0r1j8h/arcgis/rest/services/Current_Parcels/FeatureServer/0
 - Wyoming parcels: https://services3.arcgis.com/r0iJ85SKZ4zAzz3P/arcgis/rest/services/Wyoming_Parcels_for_2026/FeatureServer/0
 - North Carolina parcels: https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer/1
 - Virginia parcels: https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Parcels/FeatureServer/0
@@ -193,6 +201,31 @@ The code is released under the MIT license. See `LICENSE`. The license does not 
 - Indianapolis and Marion County parcels with owner information: https://gis.indy.gov/server/rest/services/MapIndy/MapIndyProperty/MapServer/10
 - Cass County, North Dakota, tax parcels, owner name: https://gisweb.casscountynd.gov/arcgis/rest/services/OpenData/OpenData/FeatureServer/7
 - Prince William County parcels with CAMA, owner name: https://gisweb.pwcva.gov/arcgis/rest/services/GTS/Cadastral/MapServer/5
+- Snohomish County Assessor parcels, owner name: https://gis.snoco.org/host/rest/services/Hosted/CADASTRAL__parcels/FeatureServer/0
+- Spokane County tax parcels via the City of Spokane, owner name: https://services.arcgis.com/3PDwyTturHqnGCu0/arcgis/rest/services/CRM_WM_Dynamic_HostedTest/FeatureServer/8
+- Clark County taxlots via the City of Battle Ground, owner name, outside the city: https://services6.arcgis.com/EryudxPhATqan49t/arcgis/rest/services/Taxlots_OutsideBG/FeatureServer/0
+- Clark County taxlots via the City of Battle Ground, owner name, inside the city: https://services6.arcgis.com/EryudxPhATqan49t/arcgis/rest/services/Taxlots_InsideBG/FeatureServer/0
+- Thurston County parcels, owner name: https://tconline.co.thurston.wa.us/server/rest/services/Common_Layers/Parcels/FeatureServer/4
+- Yakima County Assessor taxlots, owner name: https://maps.yakimacounty.us/server/rest/services/Assessor/Taxlots/MapServer/2
+- Whatcom County Assessor tax parcels, title owner name: https://wcgis.whatcomcounty.us/arcgis/rest/services/EnterprisePublishing/WhatcomCo_Property/MapServer/2
+- Benton County parcels and assessment, owner name: https://services7.arcgis.com/NURlY7V8UHl6XumF/arcgis/rest/services/Parcels_and_Assess/FeatureServer/0
+- Skagit County Assessor tax parcels, owner name: https://geo.skagitcountywa.gov/server/rest/services/Assessor/PropertyMap/MapServer/5
+- Grant County parcel owner names, title owner, October 2023: https://services2.arcgis.com/hQZvdtFxRzJpMtdS/arcgis/rest/services/Parcel_Owner_Names/FeatureServer/0
+- Island County Assessor parcels, taxpayer name: https://services6.arcgis.com/Q2crTJYujvn27IJC/arcgis/rest/services/Parcels/FeatureServer/0
+- Chelan County assessor information via the City of Wenatchee, owner name: https://services1.arcgis.com/yRJwhpord26CsXKm/arcgis/rest/services/Public_Assessor_Information/FeatureServer/0
+- Clallam County parcels, owner name: https://services8.arcgis.com/noCZ2SM2C0rVag8y/arcgis/rest/services/Parcels_agol/FeatureServer/4
+- Mason County public map viewer parcels, owner name, January 2024: https://services2.arcgis.com/jJDDJN0XbP5tQU8H/arcgis/rest/services/Public_Map_Viewer/FeatureServer/18
+- Walla Walla County tax parcels, owner name: https://services8.arcgis.com/COL6rRPkF9w28VGX/arcgis/rest/services/Tax_Parcels/FeatureServer/0
+- Kittitas County water bank assessment layer, owner name, 2022: https://services.arcgis.com/eSnyVpqwqWBADfzp/arcgis/rest/services/Final_Assessment_Layer/FeatureServer/0
+- Pend Oreille County parcels, owner name: https://services1.arcgis.com/o3wuEYcU5N00WpI1/arcgis/rest/services/PendOreilleCountyParcels/FeatureServer/0
+- Skamania County parcels, owner name: https://services3.arcgis.com/uKh72TYBlxpm42Cm/arcgis/rest/services/Parcel/FeatureServer/0
+- Lincoln County, Washington, parcels, title owner name, publisher not stated: https://services3.arcgis.com/caAn57sZq4ktyly4/arcgis/rest/services/Parcel/FeatureServer/0
+- King County publicly owned lands, public taxpayers only: https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/7
+- San Diego County Planning and Development Services, assessor parcels, owner name: https://gis-public.sandiegocounty.gov/arcgis/rest/services/PDS/PDS_Layers/MapServer/0
+- San Bernardino County parcels, permit system layer, owner name: https://services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/Accela_Master_pp/FeatureServer/0
+- County of El Dorado parcel layer, owner name, November 2022: https://services.arcgis.com/UHg8l1wC48WQyDSO/arcgis/rest/services/2021_Parcel_Layer/FeatureServer/0
+- Mendocino County Planning and Building Services, assessor parcels, owner name: https://services8.arcgis.com/vVsGmpWOxUEQGPFl/arcgis/rest/services/Assessors_Parcels/FeatureServer/0
+- Mariposa County parcels, owner name: https://services2.arcgis.com/wEula7SYiezXcdRv/arcgis/rest/services/Mariposa_County_GIS_TylerTech_FEATURE_SERVICE/FeatureServer/0
 - Government of Prince Edward Island property parcels, PID and no name: https://gis.princeedwardisland.ca/server/rest/services/property_parcels/FeatureServer/0
 - Esri, Impact Observatory, and Microsoft Sentinel-2 10 m land cover: https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/identify
 - Esri copy of FEMA flood zones, reduced set: https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/USA_Flood_Hazard_Reduced_Set_gdb/FeatureServer/0/query
