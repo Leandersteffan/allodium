@@ -146,6 +146,35 @@ def test_a_where_clause_goes_with_the_point_query(monkeypatch):
     assert sent[0]["where"] == "IsPrimary = 'Yes'"
 
 
+# ---------- Washington assessor links ----------
+
+def test_the_washington_file_links_the_county_page():
+    lines, info = brief.build_washington({"PARCEL_ID_NR": "033-0942000810",
+                                          "DATA_LINK": "https://blue.kingcounty.com/Assessor/eRealProperty/Dashboard.aspx?ParcelNbr=0942000810"})
+    assert info["links"][0]["label"] == "The county assessor's page for this parcel names the taxpayer"
+    assert info["links"][0]["url"].startswith("https://blue.kingcounty.com/")
+
+
+def test_a_county_page_not_seen_to_name_anyone_gets_a_plain_label():
+    lines, info = brief.build_washington({"PARCEL_ID_NR": "053-2009120010",
+                                          "DATA_LINK": "https://atip.piercecountywa.gov/app/v2/propertyDetail/2009120010/summary"})
+    assert info["links"][0]["label"] == "County assessor's page"
+
+
+def test_a_link_that_is_not_a_web_address_is_left_out():
+    lines, info = brief.build_washington({"PARCEL_ID_NR": "033-0942000810", "DATA_LINK": "javascript:alert(1)"})
+    assert "links" not in info
+    lines, info = brief.build_washington({"PARCEL_ID_NR": "033-0942000810"})
+    assert "links" not in info
+
+
+def test_nova_scotia_uses_the_open_crown_land_file():
+    ns = [s for s in brief.SERVICES if s["name"] == "Nova Scotia"]
+    assert len(ns) == 1
+    assert "data.novascotia.ca" in ns[0]["url"]
+    assert not any("NSPRD" in s["url"] for s in brief.SERVICES)
+
+
 # ---------- envelope choice ----------
 
 def square(lon0, lat0, size):

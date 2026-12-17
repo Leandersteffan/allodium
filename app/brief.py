@@ -385,6 +385,24 @@ def build_idaho(a):
     return lines, {"parcel": parcel, "county": county, "acres": acres}
 
 
+# The statewide file links each parcel to a county page. These labels say what that page was seen to show
+# at a government parcel. A county not listed gets a plain label, because its page was not seen to name anyone:
+# it timed out, refused the request, asked for a click-through, or drew the record with a script.
+WA_PAGE_LABELS = {
+    "029": "The county's page for this parcel names the owner of record",              # Island
+    "031": "The county assessor's page for this parcel names the owner of record",     # Jefferson
+    "033": "The county assessor's page for this parcel names the taxpayer",            # King
+    "035": "The county assessor's page for this parcel names the taxpayer",            # Kitsap
+    "039": "The county treasurer's page for this parcel names the taxpayer",           # Klickitat
+    "055": "The county assessor's page for this parcel names the owner of record",     # San Juan
+    "057": "The county assessor's page for this parcel names the owner of record",     # Skagit
+    "067": "The county assessor's page for this parcel names the owner of record",     # Thurston
+    "069": "The county assessor's page for this parcel names the owner of record",     # Wahkiakum
+    "071": "The county assessor's page for this parcel names the owner of record",     # Walla Walla
+    "073": "The county assessor's page for this parcel names the owner of record",     # Whatcom
+}
+
+
 def build_washington(a):
     parcel, addr, city = clean(a.get("PARCEL_ID_NR")), clean(a.get("SITUS_ADDRESS")), tc(a.get("SITUS_CITY_NM"))
     lines = []
@@ -394,7 +412,12 @@ def build_washington(a):
         lines.append(f"Site address: {join_nonblank(addr, city)}.")
     lines += value_lines([("Market land value", a.get("VALUE_LAND")),
                           ("Market building value", a.get("VALUE_BLDG"))])
-    return lines, {"parcel": parcel, "address": addr, "city": city}
+    info = {"parcel": parcel, "address": addr, "city": city}
+    link = clean(a.get("DATA_LINK"))
+    if link and re.match(r"https?://", link):
+        fips = parcel.split("-")[0] if parcel and "-" in parcel else None
+        info["links"] = [{"label": WA_PAGE_LABELS.get(fips, "County assessor's page"), "url": link}]
+    return lines, info
 
 
 def build_wyoming(a):
@@ -2094,7 +2117,7 @@ SERVICES = [
         "The public Idaho file does not include the owner name, and it only covers some counties."),
     svc("Washington",
         "https://services.arcgis.com/jsIt88o09Q0r1j8h/arcgis/rest/services/Current_Parcels/FeatureServer/0",
-        (45.5, 49.1, -124.8, -116.9), "PARCEL_ID_NR,SITUS_ADDRESS,SITUS_CITY_NM,VALUE_LAND,VALUE_BLDG",
+        (45.5, 49.1, -124.8, -116.9), "PARCEL_ID_NR,SITUS_ADDRESS,SITUS_CITY_NM,VALUE_LAND,VALUE_BLDG,DATA_LINK",
         "Washington State parcels", build_washington,
         "The public Washington file does not include the owner name."),
     svc("Wyoming",
