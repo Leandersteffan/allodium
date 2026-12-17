@@ -47,7 +47,7 @@ In Alaska, Anchorage names the owner. Archived extracts name the owner for Fairb
 
 California, Idaho, Washington, Wyoming, Maryland, Virginia, Indiana, and the Sitka archive identify a parcel and leave the name out. The New Jersey file has an owner field, but it was blank at every point tested, so the page says the name is blank. The North Slope archive gives an owner type, such as Federal, and does not name a person.
 
-Utah gives an owner type, such as Private or State, and no name. The county supplies the type, and it can be wrong: the State Capitol parcel is marked Private. North Dakota gives a parcel and, where a county fills it, an ownership class.
+Utah gives an owner type, such as Private or State, and no name. The type is not from the county roll. UGRC fills it from the statewide land-ownership map at the center of each parcel, and that map tracks federal, state trust, and tribal land and counts city, county, and other government land outside the public-lands inventory as private. So the State Capitol parcel is marked Private. North Dakota gives a parcel and, where a county fills it, an ownership class.
 
 British Columbia gives an owner type: Crown, private, or unclassified. The search covers a box larger than the province, including a strip of Alberta and part of the Alaska panhandle, so a click there can miss. Saskatchewan gives a parcel id and a legal land description, and does not name the owner. New Brunswick, Nova Scotia, and Prince Edward Island give a PID and do not name the owner. The New Brunswick search box also covers part of Maine and Quebec, so a click there can miss.
 
@@ -68,7 +68,7 @@ The statewide Alaska file now requires a token, so it is not used. Colorado publ
 - Quebec publishes a name, but that service refused the connection, so it is not used.
 - An archived Alaska extract is not the live roll.
 - A Saskatchewan parcel number is not a title, and neither is a PID from New Brunswick, Nova Scotia, or Prince Edward Island.
-- An owner type is not an owner. The Utah type comes from the county and can be wrong.
+- An owner type is not an owner. The Utah type comes from a land-ownership map, not the county roll, and it counts city, county, and other government land outside the public-lands inventory as private.
 - A statewide file is a set of county files. Some counties are missing, and some are years old.
 - A tax roll can lag a sale. It shows who was assessed, not the result of a title search.
 

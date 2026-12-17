@@ -901,7 +901,9 @@ BC_NOTE = (
 
 UT_NOTE = (
     "The public Utah file names an owner type, not a person. "
-    "The county supplies the type, and it can be wrong: the State Capitol parcel is marked Private."
+    "The type does not come from the county roll. UGRC takes it from a statewide land-ownership map "
+    "at the parcel's center, and that map counts city, county, and other government land "
+    "outside the public-lands inventory as private. That is why the State Capitol parcel is marked Private."
 )
 MN_NOTE = "The Minnesota file only covers the 60 of 87 counties that publish open parcel data."
 TN_NOTE = (
