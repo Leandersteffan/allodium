@@ -39,13 +39,21 @@ DESIGNATIONS = {
     "PCON": "Private conservation",
 }
 ACCESS_CODES = {"OA": "open", "RA": "restricted", "XA": "closed", "UK": "unknown"}
+US_STATE = "(" + "|".join([
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida",
+    "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine",
+    "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska",
+    "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio",
+    "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas",
+    "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming",
+]) + ")"
 PUBLIC_OWNER = re.compile("|".join([
     # federal
     r"\bunited states\b", r"\bu ?s ?a\b", r"\busda\b", r"\bforest service\b", r"\bblm\b",
     r"\bbureau of (land|reclamation|indian)", r"\bnational park", r"\bfish (and |& )?wildlife",
     r"\bfederal government\b", r"\bgeneral services administration\b", r"\bcorps of engineers\b",
     # a state, a commonwealth, and their boards and departments
-    r"^(the )?(state|commonwealth) of\b", r"^[a-z ]+ state of$",
+    r"^(the )?(state|commonwealth|province) of\b", r"^[a-z ]+ state of$", r"^(the )?state$", r"\bstate capitol\b",
     r"\bstate (board|department|dept|commission|agency|land|lands|highway|parks?|forest|university)\b",
     r"\bdep(ar)?t(ment)? of\b", r"\binternal improvement (trust )?fund\b", r"\btiitf\b",
     r"\bboard of regents\b", r"\bgeneral land office\b", r"\bparks (and|&) wildlife\b",
@@ -53,9 +61,10 @@ PUBLIC_OWNER = re.compile("|".join([
     # counties, cities, towns, school districts, and public authorities
     r"^(the )?(city|town|village|township|borough|county|parish) of\b", r"^(the )?city and county of\b",
     r"^[a-z .'-]+ (county|parish|township|borough)$", r"\bcounty (board|commission|commissioners)\b",
-    r"\bboard of county commissioners\b", r"\bcity corp(oration)?$",
-    r"\bschool district\b", r"\bisd\b", r"\bboard of education\b", r"\bschool board\b", r"\bpublic schools\b",
-    r"\b(housing|port|transit|airport|turnpike|water|sewer) authority\b", r"\bwater management district\b",
+    r"^[a-z .'-]+ (city|town|village|county) of$", r"^[a-z .'-]+ county " + US_STATE + "$",
+    r"\bboard of county commissioners\b", r"\bboard of (county )?supervisors\b", r"\bcity corp(oration)?$",
+    r"\bschool district\b", r"\b(jr |junior |community )?college dist(rict)?\b", r"\bisd\b", r"\bboard of education\b", r"\bschool board\b", r"\bpublic schools\b",
+    r"\b(housing|port|transit|airport|turnpike|water|sewer|building) auth(ority)?\b", r"\bwater management district\b",
 ]))
 PRIVATE_FORM = re.compile(
     r"\b(llc|l l c|inc|incorporated|corp|corporation|company|lp|llp|ltd|limited|bank|partners|partnership|"
@@ -87,8 +96,12 @@ _CACHE_LIMIT = 5000
 
 # ---------- small helpers ----------
 
-def section(id_, title, lines, source, status):
-    return {"id": id_, "title": title, "lines": lines, "source": source, "status": status}
+def section(id_, title, lines, source, status, links=None):
+    """links is a list of {"label", "url"} for a record page the file points to. It is left out when empty."""
+    out = {"id": id_, "title": title, "lines": lines, "source": source, "status": status}
+    if links:
+        out["links"] = links
+    return out
 
 
 def haversine_m(lat1, lon1, lat2, lon2):
@@ -98,6 +111,11 @@ def haversine_m(lat1, lon1, lat2, lon2):
     dl = math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * r * math.asin(math.sqrt(a))
+
+
+def near_dist(m):
+    """A short distance for a nearest parcel. Under 10 m, rounding to tens would read as zero."""
+    return "less than 10 m" if m < 10 else fmt_dist(m)
 
 
 def fmt_dist(m):
@@ -287,8 +305,8 @@ def day(v):
                 yy = int(v[:2])
                 year = 2000 + yy if 2000 + yy <= date.today().year else 1900 + yy
                 d = date(year, int(v[2:4]), int(v[4:]))
-            elif re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}", v):
-                mo, dd, yr = (int(x) for x in v.split("/"))
+            elif re.fullmatch(r"\d{1,2}[/-]\d{1,2}[/-]\d{4}", v):
+                mo, dd, yr = (int(x) for x in re.split(r"[/-]", v))
                 d = date(yr, mo, dd)
         except ValueError:
             d = None
@@ -311,8 +329,9 @@ def join_nonblank(*parts):
     return ", ".join(parts) if parts else None
 
 
-def owner_lines(owner):
-    return [f"Owner of record: {owner}."] if owner else []
+def owner_lines(owner, label="Owner of record"):
+    """Some files name the taxpayer, the deed holder, or the last grantee. The label keeps the file's word."""
+    return [f"{label}: {owner}."] if owner else []
 
 
 def build_montana(a):
@@ -422,8 +441,19 @@ def build_maryland(a):
     lines += value_lines([("New appraised full value", a.get("NFMTTLVL")),
                           ("New appraised land value", a.get("NFMLNDVL")),
                           ("New appraised improvement value", a.get("NFMIMPVL"))])
+    sdat_month = re.fullmatch(r"(\d{4})([A-Z]{3})", clean(a.get("SDATDATE")) or "")
+    if sdat_month and lines and lines[-1] == ROLL_NOTE:
+        try:
+            when = datetime.strptime(sdat_month.group(1) + sdat_month.group(2).title(), "%Y%b").strftime("%B %Y")
+            lines.insert(-1, f"The SDAT figures in this file are from {when}.")
+        except ValueError:
+            pass
     lines += sale_lines(a.get("CONSIDR1"), day(a.get("TRADATE")))
-    return lines, {"parcel": parcel, "acres": acres, "city": city}
+    info = {"parcel": parcel, "acres": acres, "city": city}
+    link = clean(a.get("SDATWEBADR"))
+    if link and link.startswith("https://sdat.dat.maryland.gov/"):
+        info["links"] = [{"label": "The SDAT real property record for this account", "url": link}]
+    return lines, info
 
 
 def build_new_york(a):
@@ -698,7 +728,10 @@ def build_new_jersey(a):
     raw = clean(a.get("OWNER_NAME")) or ""
     owner, pin, addr = tc(raw), clean(a.get("PAMS_PIN")), clean(a.get("PROP_LOC"))
     muni, county, acres = tc(a.get("MUN_NAME")), county_name(a.get("COUNTY")), num(a.get("CALC_ACRE"))
-    lines = owner_lines(owner) if owner else ["The owner name is blank in this public record."]
+    lines = owner_lines(owner) if owner else [
+        "The owner name is blank in this public record. "
+        "The blanks are likely from Daniel's Law, which lets covered people have their names withheld."
+    ]
     if addr:
         lines.append(f"Site address: {addr}.")
     if muni:
@@ -896,9 +929,571 @@ def build_new_brunswick(a):
     return lines, {"owner": None, "parcel": pid}
 
 
-def build_nova_scotia(a):
-    pid = clean(a.get("PID"))
-    return ([f"PID: {pid}."] if pid else []), {"owner": None, "parcel": pid}
+def build_ns_crown(a):
+    crown_id, hectares, partial = clean(a.get("dnr_id")), positive(a.get("hectares")), positive(a.get("partialown"))
+    lines = ["This is provincial Crown land in the open Nova Scotia Crown land file."]
+    if crown_id:
+        lines.append(f"Crown land id: {crown_id}.")
+    if hectares:
+        lines.append(f"Mapped size of the Crown land polygon: {hectares:,.1f} hectares.")
+    if partial:
+        lines.append(f"The file marks a partial provincial interest here (PartialOwn {partial:g}). Others may share it.")
+    return lines, {"owner": None, "parcel": None, "public": True,
+                   "headline": "This ground is provincial Crown land in the open Nova Scotia file."}
+
+
+def acre_text(acres):
+    """One decimal, or two for a lot under a tenth of an acre, so a small lot does not read as 0.0."""
+    return f"{acres:.2f}" if acres < 0.1 else f"{acres:.1f}"
+
+
+def one_line(v):
+    """A value with its runs of spaces closed up, else None."""
+    v = clean(v)
+    return " ".join(str(v).split()) if v is not None else None
+
+
+def build_west_virginia(a):
+    raw = clean(a.get("FullOwnerName")) or clean(a.get("OWNER1")) or ""
+    owner, addr = tc(raw), one_line(a.get("FullPhysicalAddress"))
+    parcel, acres, legal = clean(a.get("GISPID")), num(a.get("CALC_ACRE")), one_line(a.get("FullLegalDescription"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Mapped size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    if legal:
+        lines.append(f"Legal description: {legal}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "acres": acres}
+
+
+def build_mississippi(a):
+    raw = clean(a.get("OWNNAME")) or ""
+    owner, parcel, county = tc(raw), clean(a.get("PARNO")), county_name(a.get("CNTYNAME"))
+    addr, city, acres = one_line(a.get("SITEADD")), tc(a.get("SCITY")), num(a.get("GISACRES"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if county:
+        lines.append(f"County: {county}.")
+    if acres:
+        lines.append(f"Mapped size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel number: {parcel}.")
+    lines += value_lines([("Total value", a.get("TOTVAL")), ("Land value", a.get("LANDVAL")),
+                          ("Improvement value", a.get("IMPVAL1"))], a.get("TAXYEAR"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
+                   "county": county, "acres": acres}
+
+
+def build_maricopa(a):
+    raw = clean(a.get("OWNER_NAME")) or ""
+    owner, parcel, addr = tc(raw), clean(a.get("APN_DASH")), one_line(a.get("PHYSICAL_ADDRESS"))
+    sqft = positive(a.get("LAND_SIZE"))
+    acres = sqft / 43560 if sqft else None
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if parcel:
+        lines.append(f"Parcel number (APN): {parcel}.")
+    if acres:
+        lines.append(f"Land area on the roll: {acre_text(acres)} acres.")
+    lines += value_lines([("Full cash value", a.get("FCV_CUR")), ("Limited property value", a.get("LPV_CUR"))],
+                         a.get("TAX_YR_CUR"))
+    lines += sale_lines(a.get("SALE_PRICE"), day(a.get("SALE_DATE")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Maricopa",
+                   "acres": acres}
+
+
+def build_detroit(a):
+    raw = clean(a.get("taxpayer_1")) or ""
+    owner, parcel, addr = tc(raw), clean(a.get("parcel_id")), one_line(a.get("address"))
+    acres, use = num(a.get("total_acreage")), tc(a.get("property_class_description"))
+    lines = owner_lines(owner, "Taxpayer of record")
+    if addr:
+        lines.append(f"Site address: {addr}, Detroit.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if use:
+        lines.append(f"Property class: {use}.")
+    lines += value_lines([("Assessed value", a.get("amt_assessed_value")), ("Taxable value", a.get("amt_taxable_value")),
+                          ("Land value", a.get("amt_land_value"))])
+    lines += sale_lines(a.get("amt_sale_price"), day(a.get("sale_date")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": "Detroit",
+                   "acres": acres}
+
+
+def build_macomb(a):
+    raw = clean(a.get("ownername1")) or ""
+    owner, parcel, addr, place = tc(raw), clean(a.get("TAX_ID")), one_line(a.get("ADDRESS")), tc(a.get("CVT_NAME"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, place)}.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": place,
+                   "county": "Macomb"}
+
+
+def build_philadelphia(a):
+    raw = clean(a.get("owner1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("owner2"))) or "")
+    addr, account = one_line(a.get("address")), clean(a.get("brt_id"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}, Philadelphia.")
+    if account:
+        lines.append(f"OPA account: {account}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": account, "address": addr, "city": "Philadelphia"}
+
+
+def build_montgomery_pa(a):
+    raw = clean(a.get("OWN1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("OWN2"))) or "")
+    addr, muni, parcel = one_line(a.get("LOCATION1")), tc(a.get("Muni_Name")), clean(a.get("PARCEL")) or clean(a.get("TAXPIN"))
+    acres = num(a.get("LAND_ACRES"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, muni)}.")
+    if acres:
+        lines.append(f"Land area on the roll: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Total appraised value", a.get("TOTAL_APPR")), ("Total assessment", a.get("TOTAL_ASSE"))])
+    lines += sale_lines(a.get("CONSIDERAT"), day(a.get("SALE_DATE")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": muni,
+                   "county": "Montgomery", "acres": acres}
+
+
+def build_lake_il(a):
+    raw = clean(a.get("taxpayer_name")) or ""
+    owner, parcel = tc(raw), clean(a.get("PIN"))
+    addr, city = one_line(a.get("situs_addr_line_1_First")), tc(a.get("situs_addr_city_First"))
+    lines = owner_lines(owner, "Taxpayer of record")
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if parcel:
+        lines.append(f"PIN: {parcel}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city, "county": "Lake"}
+
+
+def build_st_louis_county(a):
+    raw = clean(a.get("OWNER_NAME")) or ""
+    owner, parcel, addr = tc(raw), clean(a.get("LOCATOR")), one_line(a.get("PROP_ADD"))
+    muni, acres = tc(a.get("MUNICIPALITY")), num(a.get("ACRES"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, muni)}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Locator: {parcel}.")
+    lines += value_lines([("Total appraised value", a.get("TOTAPVAL")), ("Appraised land value", a.get("APPLANDVAL")),
+                          ("Appraised improvement value", a.get("APPIMPVAL")), ("Total assessed value", a.get("TOTASSMT"))],
+                         a.get("TAXYR"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": muni,
+                   "county": "St. Louis", "acres": acres}
+
+
+def build_st_louis_city(a):
+    raw = clean(a.get("OwnerName")) or ""
+    owner, parcel = tc(raw), clean(a.get("ParcelId"))
+    street = " ".join(str(p) for p in (num(a.get("LowAddrNum")), clean(a.get("StPreDir")), clean(a.get("StName")),
+                                        clean(a.get("StType"))) if p)
+    addr = street if clean(a.get("StName")) else None
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}, St. Louis.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Assessed total", a.get("AsdTotal")), ("Assessed land", a.get("AsdLand")),
+                          ("Assessed improvements", a.get("AsdImprove"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": "St. Louis"}
+
+
+def build_oklahoma_county(a):
+    raw = clean(a.get("name1")) or ""
+    owner = tc(" ".join(p for p in (raw, clean(a.get("name2")), clean(a.get("name3"))) if p))
+    addr, account, acres = one_line(a.get("location")), clean(a.get("accountno")), num(a.get("acres"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if account:
+        lines.append(f"Account: {account}.")
+    lines += value_lines([("Market value", a.get("currentmarket")), ("Assessed value", a.get("currentassessed")),
+                          ("Land value", a.get("landvalue"))])
+    lines += sale_lines(a.get("SalePrice"), day(a.get("RecordedDate")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": account, "address": addr, "county": "Oklahoma",
+                   "acres": acres}
+
+
+def build_tulsa(a):
+    raw = clean(a.get("Owner")) or clean(a.get("Name1")) or ""
+    owner, parcel = tc(raw), clean(a.get("ParcelNo"))
+    addr, city, acres = one_line(a.get("PropertyAddress")), tc(a.get("PropertyCity")), num(a.get("GrossAcre"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel number: {parcel}.")
+    lines += value_lines([("Total value", a.get("TotalAcctValue")), ("Land value", a.get("TotalLandValue")),
+                          ("Improvement value", a.get("TotalImpValue")), ("Taxable value", a.get("TaxableValue"))])
+    lines += sale_lines(a.get("SalePrice"), day(a.get("SaleDate")))
+    loaded = as_of(a.get("LoadDate"))
+    if loaded:
+        lines.append(f"This copy was loaded in {loaded}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
+                   "county": "Tulsa", "acres": acres}
+
+
+def build_canadian(a):
+    raw = clean(a.get("owners_name")) or ""
+    owner, parcel = tc(raw), clean(a.get("parcel_id"))
+    addr, city = one_line(a.get("situs")), tc(a.get("situs_city"))
+    size, units = num(a.get("parcel_size")), (clean(a.get("parcel_size_units")) or "").lower()
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if size and units == "acres":
+        lines.append(f"Parcel size: {size:.1f} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Total value", a.get("total_val")), ("Land value", a.get("land_val")),
+                          ("Building value", a.get("bldg_val")), ("Taxable value", a.get("taxable_val"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
+                   "county": "Canadian", "acres": size if units == "acres" else None}
+
+
+def build_sioux_falls(a):
+    raw = clean(a.get("OWNNAME1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("OWNNAME2"))) or "")
+    addr, county, acres, parcel = one_line(a.get("ADDRESS")), county_name(a.get("COUNTY")), num(a.get("ACREAGE")), clean(a.get("TAG"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}, Sioux Falls.")
+    if county:
+        lines.append(f"County: {county}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": "Sioux Falls",
+                   "county": county, "acres": acres}
+
+
+def build_pennington(a):
+    raw = " ".join(p for p in (clean(a.get("GranteeLastName")), clean(a.get("Grantee1stName"))) if p)
+    owner, parcel, addr = tc(raw), clean(a.get("TaxID")) or clean(a.get("PIN")), one_line(a.get("PropAddress"))
+    acres = num(a.get("Acres"))
+    lines = owner_lines(owner, "Grantee of record")
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Tax id: {parcel}.")
+    lines += value_lines([("Total value", a.get("ValueTotal")), ("Land value", a.get("ValueLand"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Pennington",
+                   "acres": acres}
+
+
+def build_scott(a):
+    raw = clean(a.get("DeedHold")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("DeedHold2"))) or "")
+    contract = tc(clean(a.get("ContrHold")))
+    parcel, addr, acres = clean(a.get("PIN")), one_line(a.get("PropertyAddress")), num(a.get("Gross_AC"))
+    lines = owner_lines(owner, "Deed holder of record")
+    if contract:
+        lines.append(f"Contract holder: {contract}.")
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Total value", a.get("TotVal")), ("Land value", a.get("LandVal")),
+                          ("Dwelling value", a.get("DwellVal")), ("Improvement value", a.get("ImpVal"))])
+    lines += sale_lines(a.get("SalePrice"), day(a.get("SaleDate")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Scott",
+                   "acres": acres}
+
+
+def build_atlanta(a):
+    raw = clean(a.get("OWNERNME1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("OWNERNME2"))) or "")
+    parcel, addr = clean(a.get("PARCELID")), one_line(a.get("SITEADDRESS"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}, Atlanta.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Total appraised value", a.get("TOT_APPR")), ("Appraised land value", a.get("LANDAPPR")),
+                          ("Appraised improvement value", a.get("IMPR_APPR"))], a.get("TAXYEAR"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": "Atlanta"}
+
+
+def build_dekalb(a):
+    raw = clean(a.get("OWNERNME1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("OWNERNME2"))) or "")
+    parcel, addr, acres = clean(a.get("PARCELID")), one_line(a.get("SITEADDRESS")), num(a.get("ACREAGE"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Total appraised value", a.get("TOTAPR1")), ("Current assessed value", a.get("CNTASSDVAL")),
+                          ("Current taxable value", a.get("CNTTXBLVAL")), ("Land value", a.get("LNDVALUE"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "DeKalb",
+                   "acres": acres}
+
+
+def build_gwinnett(a):
+    raw = clean(a.get("OWNER1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("OWNER2"))) or "")
+    parcel, addr, city = clean(a.get("PIN")), one_line(a.get("LOCADDR")), tc(a.get("LOCCITY"))
+    acres, use = num(a.get("CALCULATEDACREAGE")), clean(a.get("PCDESC"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if acres:
+        lines.append(f"Mapped size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    if use:
+        lines.append(f"Property class: {use}.")
+    lines += value_lines([("Total value", a.get("TOTVAL1")), ("Land value", a.get("LANDVAL1")),
+                          ("Dwelling value", a.get("DWLGVAL1"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
+                   "county": "Gwinnett", "acres": acres}
+
+
+def build_bernalillo(a):
+    raw = clean(a.get("OWNER")) or ""
+    owner, parcel = tc(raw), clean(a.get("UPC"))
+    addr, city, acres = one_line(a.get("SITUSADD")), tc(a.get("SITUSCITY")), num(a.get("ACREAGE"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"UPC: {parcel}.")
+    lines += value_lines([("Total value", a.get("TOTVALUE")), ("Land value", a.get("LANDVALUE")),
+                          ("Improvement value", a.get("IMPTVALUE")), ("Net taxable value", a.get("NETTAXABLE"))],
+                         a.get("TAXYR"))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
+                   "county": "Bernalillo", "acres": acres}
+
+
+def build_dona_ana(a):
+    raw = clean(a.get("OWNERNAME")) or ""
+    owner, parcel, addr, acres = tc(raw), clean(a.get("PARCELNUMBER")), one_line(a.get("SITUSADDRS")), num(a.get("TOTALACRES"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel number: {parcel}.")
+    lines += value_lines([("Land value", a.get("LANDVALUE")), ("Building value", a.get("BLDGVALUE"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Doña Ana",
+                   "acres": acres}
+
+
+def build_santa_fe(a):
+    raw = one_line(a.get("owner_name")) or ""
+    owner, parcel = tc(raw), clean(a.get("parcel_number"))
+    addr, city, acres = one_line(a.get("situs_line_1")), tc(one_line(a.get("situs_city"))), num(a.get("acreage"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel number: {parcel}.")
+    lines += value_lines([("Current assessed land value", a.get("current_assessed_land")),
+                          ("Current assessed improvement value", a.get("current_assessed_imp"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city or "Santa Fe",
+                   "acres": acres}
+
+
+def build_washoe(a):
+    raw = " ".join(p for p in (clean(a.get("LASTNAME")), clean(a.get("FIRSTNAME"))) if p)
+    owner, parcel, acres = tc(raw), clean(a.get("APN")), num(a.get("ACREAGE"))
+    addr = one_line(a.get("FullAddress"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"APN: {parcel}.")
+    lines += value_lines([("Total appraised value", a.get("TOTALAPR")), ("Appraised land value", a.get("LANDAPR")),
+                          ("Appraised building value", a.get("BUILDAPR")), ("Total assessed value", a.get("TOTALASS"))],
+                         a.get("TAXYEAR"))
+    lines += sale_lines(a.get("SALEPRICE"), day(a.get("SALEDATE")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Washoe",
+                   "acres": acres}
+
+
+def build_laramie(a):
+    raw = clean(a.get("name1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("name2"))) or "")
+    street = " ".join(p for p in (clean(a.get("streetno")), clean(a.get("streetdir")), clean(a.get("streetname")),
+                                  clean(a.get("streetsuf"))) if p)
+    addr = street if clean(a.get("streetname")) else None
+    account, acres, shared = clean(a.get("accountno")), num(a.get("netacres")), one_line(a.get("share_date"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if account:
+        lines.append(f"Account: {account}.")
+    lines += value_lines([("Total value", a.get("totalcostv")), ("Land value", a.get("totallandv")),
+                          ("Improvements value", a.get("totalimpsv")), ("Assessed value", a.get("assessedv"))],
+                         a.get("taxyear"))
+    if shared:
+        lines.append(f"The county shared this file on {tc(shared)}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": account, "address": addr, "county": "Laramie",
+                   "acres": acres}
+
+
+def build_marion(a):
+    full = clean(a.get("FULLOWNERNAME")) or ""
+    parts = [p.strip() for p in full.split(",") if p.strip()]
+    raw = parts[0] if parts else ""
+    owner = tc(", ".join(parts)) if parts else None
+    street = " ".join(p for p in (clean(a.get("STNUMBER")), clean(a.get("PRE_DIR")), clean(a.get("FULL_STNAME"))) if p)
+    addr = street if clean(a.get("FULL_STNAME")) else None
+    city, parcel, acres = tc(a.get("CITY")), clean(a.get("STATEPARCELNUMBER")), num(a.get("ACREAGE"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"State parcel number: {parcel}.")
+    lines += value_lines([("Total assessed value", a.get("ASSESSORYEAR_TOTALAV")),
+                          ("Assessed land value", a.get("ASSESSORYEAR_LANDTOTAL")),
+                          ("Assessed improvement value", a.get("ASSESSORYEAR_IMPTOTAL"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
+                   "county": "Marion", "acres": acres}
+
+
+def build_cass(a):
+    raw = clean(a.get("Name")) or ""
+    owner, parcel = tc(raw), clean(a.get("DASHPIN"))
+    addr, city, acres, venue = one_line(a.get("PropertyAddress")), tc(a.get("LandCity")), num(a.get("ACRES")), clean(a.get("VENUDESC"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, city)}.")
+    if venue:
+        lines.append(f"Taxing venue: {venue}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
+                   "county": "Cass", "acres": acres}
+
+
+def build_prince_william(a):
+    raw = clean(a.get("CAMA_OWNER_CUR")) or ""
+    owner, parcel, addr = tc(raw), clean(a.get("GPIN")), one_line(a.get("FullAddress"))
+    acres, use = num(a.get("Acreage")), tc(a.get("UseDescription"))
+    lines = owner_lines(owner)
+    if addr:
+        lines.append(f"Site address: {addr}.")
+    if acres:
+        lines.append(f"Parcel size: {acre_text(acres)} acres.")
+    if parcel:
+        lines.append(f"GPIN: {parcel}.")
+    if use:
+        lines.append(f"Use: {use}.")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Prince William",
+                   "acres": acres}
+
+
+def build_maine(a):
+    parcel = one_line(a.get("Parcel_ID"))
+    return ([f"Parcel id: {parcel}."] if parcel else []), {"owner": None, "parcel": parcel}
+
+
+def build_new_hampshire(a):
+    parcel, town, addr = clean(a.get("NH_GIS_ID")), tc(a.get("Town")), one_line(a.get("StreetAddress"))
+    lines = []
+    if addr:
+        lines.append(f"Site address: {join_nonblank(addr, town)}.")
+    elif town:
+        lines.append(f"Town: {town}.")
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    return lines, {"owner": None, "parcel": parcel, "address": addr, "city": town}
+
+
+def build_delaware(a):
+    parcel, county, acres, updated = clean(a.get("PIN")), tc(a.get("COUNTY")), num(a.get("ACRES")), as_of(a.get("UPDATED"))
+    lines = []
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    if county:
+        lines.append(f"County: {county}.")
+    if acres:
+        lines.append(f"Mapped size: {acre_text(acres)} acres.")
+    if updated:
+        lines.append(f"The parcel was last updated in {updated}.")
+    return lines, {"owner": None, "parcel": parcel, "county": county, "acres": acres}
+
+
+def build_hawaii(a):
+    tmk, county, acres = clean(a.get("tmk_txt")), tc(a.get("county")), num(a.get("gisacres"))
+    lines = []
+    if tmk:
+        lines.append(f"Tax map key: {tmk}.")
+    if county:
+        lines.append(f"County: {county}.")
+    if acres:
+        lines.append(f"Mapped size: {acre_text(acres)} acres.")
+    return lines, {"owner": None, "parcel": tmk, "county": county}
+
+
+def build_hawaii_county(a):
+    tmk, major, acres = clean(a.get("tmk_txt")), clean(a.get("majorowner")), num(a.get("taxacres"))
+    lines = []
+    if major and major.lower() != "other":
+        lines.append(f"Major landholder named in the county file: {major}.")
+    elif major:
+        lines.append("The county file lists this parcel under 'other', not under one of its named major landholders.")
+    if tmk:
+        lines.append(f"Tax map key: {tmk}.")
+    if acres:
+        lines.append(f"Land area on the roll: {acre_text(acres)} acres.")
+    lines += value_lines([("Land value", a.get("landvalue")), ("Land exemption", a.get("landexempt")),
+                          ("Building value", a.get("bldgvalue")), ("Building exemption", a.get("bldgexempt"))])
+    return lines, {"owner": None, "parcel": tmk, "county": "Hawaii", "acres": acres}
+
+
+def build_pasda(a):
+    parcel, county, stamp = clean(a.get("PIN")), tc(a.get("Source")), positive(a.get("Date"))
+    lines = []
+    if parcel:
+        lines.append(f"Parcel id: {parcel}.")
+    if county:
+        lines.append(f"County: {county}.")
+    if stamp and 190001 <= stamp <= 210012 and 1 <= int(stamp) % 100 <= 12:
+        lines.append(f"The county sent this parcel file in {date(int(stamp) // 100, int(stamp) % 100, 1):%B %Y}.")
+    return lines, {"owner": None, "parcel": parcel, "county": county}
 
 
 def build_pei(a):
@@ -948,18 +1543,190 @@ NB_NOTE = (
     "The public New Brunswick file identifies the parcel by PID. It does not name the owner. "
     "The rectangle also covers part of Maine and Quebec, so a miss there is expected."
 )
-NS_NOTE = "The public Nova Scotia map identifies the parcel by PID. It does not name the owner."
+NS_NOTE = (
+    "The open Nova Scotia Crown land file covers land the Department of Natural Resources and Renewables holds "
+    "in full or in part. It names no PID and no private owner. "
+    "The province's parcel map (NSPRD) is under a restricted, paid licence, so it is not used."
+)
+NS_MISS = (
+    "This point is not in the open Nova Scotia Crown land file. "
+    "Other provincial, federal, and private land is not in that file, and the open data names no parcel here."
+)
+WV_NOTE = "The West Virginia statewide file names the owner. It carries no values."
+MS_NOTE = (
+    "This is the August 2024 MARIS and MDEQ compilation of county files, not the live roll. "
+    "Some counties are thin or missing, so a miss here does not mean there is no parcel."
+)
+MD_NOTE = (
+    "The Maryland state parcel file has no owner name. "
+    "The linked SDAT record is the state's own page for the account, and it is where the owner is shown."
+)
+MARICOPA_NOTE = "Maricopa County Assessor parcels. This is one county, not a statewide Arizona file."
+TAXPAYER_NOTE = "The file names the taxpayer. The taxpayer is usually the owner, but not always."
+TULSA_NOTE = "This is the INCOG copy of the Tulsa County Assessor file. It can lag the assessor's own record."
+PENNINGTON_NOTE = "The file names the grantee on the last recorded deed, which is not a title search."
+SIOUX_FALLS_NOTE = "City of Sioux Falls parcels, under CC BY 4.0. It covers the city, not all of Minnehaha County."
+ATLANTA_NOTE = "This is the City of Atlanta copy of the Fulton and DeKalb rolls, inside the city only."
+BERNALILLO_NOTE = (
+    "This is the City of Albuquerque copy of the Bernalillo County Assessor file. "
+    "The city refreshes it about twice a year, so the assessor's own record can be newer."
+)
+SANTA_FE_NOTE = "This is the City of Santa Fe copy of the county assessor file, inside the city only."
+LARAMIE_NOTE = "This is the Laramie County Assessor file. The tax year is the one the county shared, not this year."
+ME_NOTE = (
+    "The Maine statewide file covers the organized towns and gives a parcel id only. It does not name the owner. "
+    "Towns send updates on their own schedule, so some are years old. "
+    "The unorganized territory is in a separate Maine Revenue Services file that is not connected."
+)
+NH_NOTE = "The GRANIT parcel mosaic gives a parcel id, the town, and an address. It does not name the owner."
+DE_NOTE = "The Delaware statewide file gives a parcel id. It does not name the owner."
+HI_NOTE = "The Hawaii statewide file gives the tax map key. It does not name the owner."
+HI_COUNTY_NOTE = (
+    "The County of Hawaii file names a major landholder, such as Govt. State, when one holds the parcel, "
+    "and says other for the rest. That is not the owner of record."
+)
+PA_MISSING = (
+    "Armstrong, Beaver, Cameron, Carbon, Clarion, Clearfield, Clinton, Delaware, Elk, Greene, Huntingdon, "
+    "Jefferson, Lackawanna, Lawrence, Lebanon, Luzerne, McKean, Northampton, Northumberland, Potter, Schuylkill, "
+    "Somerset, Sullivan, Susquehanna, Tioga, Wayne, and Westmoreland"
+)
+PA_NOTE = (
+    "The Pennsylvania clearinghouse (PASDA) mosaic gives a parcel id for the 40 of 67 counties that send it parcels. "
+    "It does not name the owner. " + PA_MISSING + " counties are not in it. "
+    "Philadelphia's parcels carry no usable id there."
+)
 PEI_NOTE = "The public Prince Edward Island file identifies the parcel by PID. It does not name the owner."
 
 
-def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True, identify=False):
+def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True, identify=False,
+        level="state", socrata=False, miss=None, roll=True, envelope_first=False):
     """limit=False leaves out resultRecordCount, which some hosts reject on a point query.
-    identify=True asks the map service to identify, for a layer that does not allow a query."""
+    identify=True asks the map service to identify, for a layer that does not allow a query.
+    level="county" puts a county or city file ahead of the statewide files that share its box.
+    socrata=True queries a Socrata dataset with an intersects filter instead of an ArcGIS layer.
+    miss replaces the general sentence when the file has nothing at the point.
+    roll=False leaves out the tax-roll sentence, for a file that is not a tax roll.
+    envelope_first=True skips the point query, for a server where a point is slow or misses and a small box is not."""
     return {"name": name, "url": url, "box": box, "fields": fields, "source": source,
-            "build": build, "note": note, "wkid": wkid, "limit": limit, "identify": identify}
+            "build": build, "note": note, "wkid": wkid, "limit": limit, "identify": identify,
+            "level": level, "socrata": socrata, "miss": miss, "roll": roll, "envelope_first": envelope_first}
 
 
+def county(name, url, box, fields, source, build, note=None, **kw):
+    return svc(name, url, box, fields, source, build, note, level="county", **kw)
+
+
+# County and city files come first in this list. matching_services also sorts them ahead of statewide files.
 SERVICES = [
+    county("Maricopa County", "https://gis.mcassessor.maricopa.gov/arcgis/rest/services/Parcels/MapServer/0",
+           (32.5, 34.053, -113.34, -111.035),
+           "OWNER_NAME,APN_DASH,PHYSICAL_ADDRESS,LAND_SIZE,FCV_CUR,LPV_CUR,TAX_YR_CUR,SALE_PRICE,SALE_DATE",
+           "Maricopa County Assessor parcels", build_maricopa, MARICOPA_NOTE),
+    county("Detroit", "https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/parcel_file_current/FeatureServer/0",
+           (42.25, 42.455, -83.293, -82.905),
+           ("taxpayer_1,parcel_id,address,total_acreage,property_class_description,amt_assessed_value,amt_taxable_value,"
+            "amt_land_value,amt_sale_price,sale_date"),
+           "City of Detroit Assessor, current parcel file", build_detroit, TAXPAYER_NOTE,
+           limit=False, envelope_first=True),
+    county("Macomb County", "https://services6.arcgis.com/K0qS4r8AEJxrE8em/arcgis/rest/services/Macomb_County_Parcel_Data/FeatureServer/10",
+           (42.442, 42.903, -83.108, -82.701), "ownername1,TAX_ID,ADDRESS,CVT_NAME",
+           "Macomb County tax parcels", build_macomb, "The Macomb County file names the owner. It carries no values."),
+    county("Philadelphia", "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/PWD_PARCELS/FeatureServer/0",
+           (39.862, 40.143, -75.285, -74.951), "owner1,owner2,address,brt_id",
+           "City of Philadelphia Water Department parcels", build_philadelphia,
+           "The Philadelphia parcel file names the owner. It carries no values."),
+    county("Montgomery County, Pennsylvania",
+           "https://services1.arcgis.com/kOChldNuKsox8qZD/arcgis/rest/services/Montgomery_County_Parcels/FeatureServer/6",
+           (39.972, 40.452, -75.702, -75.01),
+           "OWN1,OWN2,LOCATION1,Muni_Name,LAND_ACRES,PARCEL,TAXPIN,TOTAL_APPR,TOTAL_ASSE,CONSIDERAT,SALE_DATE",
+           "Montgomery County, Pennsylvania, parcels", build_montgomery_pa),
+    county("Lake County, Illinois",
+           "https://services3.arcgis.com/HESxeTbDliKKvec2/arcgis/rest/services/OpenData_ParcelPolygons/FeatureServer/0",
+           (42.144, 42.501, -88.205, -87.015), "taxpayer_name,PIN,situs_addr_line_1_First,situs_addr_city_First",
+           "Lake County, Illinois, open data parcel polygons", build_lake_il,
+           TAXPAYER_NOTE + " The file carries no values."),
+    county("St. Louis City", "https://maps8.stlouis-mo.gov/arcgis/rest/services/ASSESSOR/Assessor_Public_Parcels/MapServer/11",
+           (38.527, 38.779, -90.326, -90.162),
+           "OwnerName,ParcelId,LowAddrNum,StPreDir,StName,StType,AsdTotal,AsdLand,AsdImprove",
+           "City of St. Louis Assessor public parcels", build_st_louis_city),
+    county("St. Louis County", "https://services2.arcgis.com/w657bnjzrjguNyOy/arcgis/rest/services/Pardata_Juris/FeatureServer/1",
+           (38.382, 38.897, -90.741, -90.113),
+           "OWNER_NAME,LOCATOR,PROP_ADD,MUNICIPALITY,ACRES,TOTAPVAL,APPLANDVAL,APPIMPVAL,TOTASSMT,TAXYR",
+           "St. Louis County parcel data", build_st_louis_county),
+    county("Oklahoma County", "https://services8.arcgis.com/euhkr1dAJeQBIjV0/arcgis/rest/services/TaxParcelsPublics_view/FeatureServer/0",
+           (35.372, 35.731, -97.679, -97.136),
+           "name1,name2,name3,location,accountno,acres,currentmarket,currentassessed,landvalue,SalePrice,RecordedDate",
+           "Oklahoma County tax parcels, public view", build_oklahoma_county),
+    county("Tulsa County", "https://map11.incog.org/arcgis11wa/rest/services/Parcels_TulsaCo/FeatureServer/0",
+           (35.851, 36.429, -96.303, -95.757),
+           ("Owner,Name1,ParcelNo,PropertyAddress,PropertyCity,GrossAcre,TotalAcctValue,TotalLandValue,TotalImpValue,"
+            "TaxableValue,SalePrice,SaleDate,LoadDate"),
+           "Tulsa County Assessor parcels, via INCOG", build_tulsa, TULSA_NOTE),
+    county("Canadian County", "https://services2.arcgis.com/0NjdXxmJp53hZWPd/arcgis/rest/services/ParcelDataService_2_view/FeatureServer/3",
+           (35.319, 35.731, -98.318, -97.666),
+           "owners_name,parcel_id,situs,situs_city,parcel_size,parcel_size_units,total_val,land_val,bldg_val,taxable_val",
+           "Canadian County Assessor parcel data", build_canadian),
+    county("Sioux Falls", "https://gis.siouxfalls.gov/arcgis/rest/services/Data/Property/MapServer/1",
+           (43.459, 43.65, -96.866, -96.593), "OWNNAME1,OWNNAME2,ADDRESS,COUNTY,ACREAGE,TAG",
+           "City of Sioux Falls property parcels, CC BY 4.0", build_sioux_falls, SIOUX_FALLS_NOTE),
+    county("Pennington County", "https://gis.rcgov.org/server/rest/services/OpenData/TaxParcels/FeatureServer/0",
+           (43.68, 44.516, -104.06, -101.996),
+           "GranteeLastName,Grantee1stName,TaxID,PIN,PropAddress,Acres,ValueTotal,ValueLand",
+           "Rapid City and Pennington County open data tax parcels", build_pennington, PENNINGTON_NOTE),
+    county("Scott County, Iowa", "https://services.arcgis.com/ovln19YRWV44nBqV/arcgis/rest/services/Cadastral/FeatureServer/3",
+           (41.445, 41.781, -90.905, -90.308),
+           "DeedHold,DeedHold2,ContrHold,PIN,PropertyAddress,Gross_AC,TotVal,LandVal,DwellVal,ImpVal,SalePrice,SaleDate",
+           "Scott County, Iowa, cadastral parcels", build_scott),
+    county("Atlanta", "https://gis.atlantaga.gov/dpcd/rest/services/AdministrativeArea/TaxParcel/MapServer/0",
+           (33.643, 33.892, -84.556, -84.285),
+           "OWNERNME1,OWNERNME2,PARCELID,SITEADDRESS,TOT_APPR,LANDAPPR,IMPR_APPR,TAXYEAR",
+           "City of Atlanta tax parcels", build_atlanta, ATLANTA_NOTE),
+    county("DeKalb County", "https://dcgis.dekalbcountyga.gov/hosted/rest/services/PropertyAppraisal/Parcels_IASWorld/FeatureServer/0",
+           (33.61, 33.976, -84.355, -84.019),
+           "OWNERNME1,OWNERNME2,PARCELID,SITEADDRESS,ACREAGE,TOTAPR1,CNTASSDVAL,CNTTXBLVAL,LNDVALUE",
+           "DeKalb County property appraisal parcels", build_dekalb),
+    county("Gwinnett County", "https://services3.arcgis.com/RfpmnkSAQleRbndX/ArcGIS/rest/services/Property_and_Tax/FeatureServer/7",
+           (33.748, 34.174, -84.282, -83.794),
+           "OWNER1,OWNER2,PIN,LOCADDR,LOCCITY,CALCULATEDACREAGE,PCDESC,TOTVAL1,LANDVAL1,DWLGVAL1",
+           "Gwinnett County parcel owners", build_gwinnett),
+    county("Bernalillo County", "https://abqgis01.cabq.gov/arcgis/rest/services/agis/BaseMapLayers/MapServer/5",
+           (34.864, 35.224, -107.202, -106.145),
+           "OWNER,UPC,SITUSADD,SITUSCITY,ACREAGE,TOTVALUE,LANDVALUE,IMPTVALUE,NETTAXABLE,TAXYR",
+           "Bernalillo County Assessor parcels, via the City of Albuquerque", build_bernalillo, BERNALILLO_NOTE),
+    county("Doña Ana County", "https://services7.arcgis.com/JMIoqakAkedEx0oU/arcgis/rest/services/DAC_Parcels/FeatureServer/0",
+           (31.779, 33.058, -107.305, -106.336),
+           "OWNERNAME,PARCELNUMBER,SITUSADDRS,TOTALACRES,LANDVALUE,BLDGVALUE",
+           "Doña Ana County Assessor parcels", build_dona_ana),
+    county("Santa Fe", "https://gis.santafenm.gov/server/rest/services/Public_Viewer/MapServer/126",
+           (35.583, 35.76, -106.117, -105.889),
+           "owner_name,parcel_number,situs_line_1,situs_city,acreage,current_assessed_land,current_assessed_imp",
+           "City of Santa Fe public viewer parcels", build_santa_fe, SANTA_FE_NOTE),
+    county("Washoe County", "https://wcgisweb.washoecounty.us/arcgis/rest/services/OpenData/OpenData/MapServer/0",
+           (39.161, 42.002, -120.011, -119.166),
+           "LASTNAME,FIRSTNAME,APN,FullAddress,ACREAGE,TOTALAPR,LANDAPR,BUILDAPR,TOTALASS,TAXYEAR,SALEPRICE,SALEDATE",
+           "Washoe County open data parcels", build_washoe),
+    county("Laramie County", "https://maps.laramiecounty.com/arcgis/rest/services/features/CountyBaseMapFeatures/MapServer/2",
+           (40.993, 41.662, -105.286, -104.047),
+           ("name1,name2,streetno,streetdir,streetname,streetsuf,accountno,netacres,totalcostv,totallandv,totalimpsv,"
+            "assessedv,taxyear,share_date"),
+           "Laramie County Assessor parcels", build_laramie, LARAMIE_NOTE),
+    county("Marion County", "https://gis.indy.gov/server/rest/services/MapIndy/MapIndyProperty/MapServer/10",
+           (39.627, 39.932, -86.333, -85.932),
+           ("FULLOWNERNAME,STNUMBER,PRE_DIR,FULL_STNAME,CITY,STATEPARCELNUMBER,ACREAGE,ASSESSORYEAR_TOTALAV,"
+            "ASSESSORYEAR_LANDTOTAL,ASSESSORYEAR_IMPTOTAL"),
+           "Indianapolis and Marion County parcels with owner information and assessed values", build_marion),
+    county("Cass County", "https://gisweb.casscountynd.gov/arcgis/rest/services/OpenData/OpenData/FeatureServer/7",
+           (46.624, 47.245, -97.711, -96.748), "Name,DASHPIN,PropertyAddress,LandCity,ACRES,VENUDESC",
+           "Cass County, North Dakota, open data tax parcels", build_cass,
+           "The Cass County file names the owner. It carries no values."),
+    county("Prince William County", "https://gisweb.pwcva.gov/arcgis/rest/services/GTS/Cadastral/MapServer/5",
+           (38.496, 38.948, -77.721, -77.215), "CAMA_OWNER_CUR,GPIN,FullAddress,Acreage,UseDescription",
+           "Prince William County parcels with CAMA", build_prince_william,
+           "The Prince William County file names the current owner. It carries no values."),
+    county("Hawaii County", "https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/5",
+           (18.89, 20.28, -156.08, -154.78),
+           "tmk_txt,majorowner,taxacres,landvalue,landexempt,bldgvalue,bldgexempt",
+           "County of Hawaii parcels, via the Hawaii Statewide GIS Program", build_hawaii_county, HI_COUNTY_NOTE),
     svc("Montana", "https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1",
         (44.3, 49.1, -116.1, -104.0),
         "PARCELID,CountyName,OwnerName,GISAcres,PropType,LegalDescriptionShort,TotalValue,TotalLandValue,TotalBuildingValue,"
@@ -994,9 +1761,8 @@ SERVICES = [
         "VGIN Virginia parcels", build_virginia,
         "This public extract did not include an owner or a site address."),
     svc("Maryland", "https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_ParcelBoundaries/MapServer/0",
-        (37.9, 39.8, -79.5, -75.0), "PARCEL,ACRES,CITY,NFMTTLVL,NFMLNDVL,NFMIMPVL,CONSIDR1,TRADATE",
-        "Maryland iMAP parcel boundaries", build_maryland,
-        "The public Maryland extract used here does not include the owner name."),
+        (37.9, 39.8, -79.5, -75.0), "PARCEL,ACRES,CITY,NFMTTLVL,NFMLNDVL,NFMIMPVL,CONSIDR1,TRADATE,SDATWEBADR,SDATDATE",
+        "Maryland iMAP parcel boundaries", build_maryland, MD_NOTE),
     svc("New York",
         "https://services6.arcgis.com/EbVsqZ18sv1kVJ3k/arcgis/rest/services/NYS_Tax_Parcels_Public/FeatureServer/1",
         (40.5, 45.1, -79.8, -71.8), "PRIMARY_OWNER,PARCEL_ADDR,COUNTY_NAME,MUNI_NAME,ACRES,TOTAL_AV,LAND_AV,FULL_MARKET_VAL,ROLL_YR",
@@ -1063,6 +1829,32 @@ SERVICES = [
         (25.83, 36.5, -106.65, -93.5),
         "OWNER_NAME,PROP_ID,COUNTY,SITUS_NUM,SITUS_STRE,SITUS_ST_1,SITUS_ST_2,SITUS_CITY,SOURCE,TAX_YEAR",
         "TxGIO StratMap land parcels, most recent", build_texas, TX_NOTE, None, True, True),
+    svc("West Virginia", "https://services.wvgis.wvu.edu/arcgis/rest/services/Planning_Cadastre/WV_Parcels/MapServer/0",
+        (37.197, 40.644, -82.65, -77.715), "FullOwnerName,OWNER1,FullPhysicalAddress,GISPID,CALC_ACRE,FullLegalDescription",
+        "West Virginia statewide parcels, WV GIS Technical Center", build_west_virginia, WV_NOTE),
+    svc("Mississippi West", "https://gis.mississippi.edu/server/rest/services/Cadastral/MS_Parcels_August_2024/MapServer/1",
+        (30.99, 35.0, -91.71, -89.36), "OWNNAME,PARNO,SITEADD,SCITY,CNTYNAME,GISACRES,TOTVAL,LANDVAL,IMPVAL1,TAXYEAR",
+        "MARIS and MDEQ Mississippi parcels, August 2024, west layer", build_mississippi, MS_NOTE,
+        limit=False),
+    svc("Mississippi East", "https://gis.mississippi.edu/server/rest/services/Cadastral/MS_Parcels_August_2024/MapServer/2",
+        (30.17, 35.005, -90.0, -88.09), "OWNNAME,PARNO,SITEADD,SCITY,CNTYNAME,GISACRES,TOTVAL,LANDVAL,IMPVAL1,TAXYEAR",
+        "MARIS and MDEQ Mississippi parcels, August 2024, east layer", build_mississippi, MS_NOTE,
+        limit=False, envelope_first=True),
+    svc("Delaware", "https://enterprise.firstmap.delaware.gov/arcgis/rest/services/PlanningCadastre/DE_StateParcels/FeatureServer/0",
+        (38.446, 39.845, -75.794, -74.979), "PIN,COUNTY,ACRES,UPDATED",
+        "FirstMap Delaware state parcels", build_delaware, DE_NOTE),
+    svc("New Hampshire", "https://nhgeodata.unh.edu/nhgeodata/rest/services/CAD/ParcelMosaic/MapServer/1",
+        (42.692, 45.311, -72.562, -70.57), "NH_GIS_ID,Town,StreetAddress",
+        "NH GRANIT parcel mosaic", build_new_hampshire, NH_NOTE),
+    svc("Maine", "https://services1.arcgis.com/RbMX0mRVOFNTdLzd/ArcGIS/rest/services/Parcels/FeatureServer/38",
+        (42.912, 47.465, -71.089, -66.88), "Parcel_ID",
+        "Maine GeoLibrary parcels, organized towns", build_maine, ME_NOTE),
+    svc("Pennsylvania", "https://services.pasda.psu.edu/server/rest/services/PA_Parcels/MapServer/1",
+        (39.715, 42.521, -80.525, -74.685), "PIN,Source,Date",
+        "PASDA Pennsylvania parcels mosaic, Penn State", build_pasda, PA_NOTE),
+    svc("Hawaii", "https://geodata.hawaii.gov/arcgis/rest/services/ParcelsZoning/MapServer/25",
+        (18.86, 22.25, -160.3, -154.7), "tmk_txt,county,gisacres",
+        "Hawaii Statewide GIS Program, statewide tax map keys", build_hawaii, HI_NOTE),
     svc("Anchorage",
         "https://services2.arcgis.com/Ce3DhLRthdwbHlfF/ArcGIS/rest/services/PropertyInformation_Hosted/FeatureServer/0",
         (60.85, 61.48, -150.5, -148.4),
@@ -1105,18 +1897,21 @@ SERVICES = [
         "https://gis.princeedwardisland.ca/server/rest/services/property_parcels/FeatureServer/0",
         (45.9, 47.07, -64.42, -61.95), "PID,Shape__Area",
         "Government of Prince Edward Island property parcels", build_pei, PEI_NOTE),
-    svc("Nova Scotia", "https://nsgiwa2.novascotia.ca/arcgis/rest/services/PLAN/PLAN_NSPRD_WM84/MapServer/0",
-        (43.4, 47.05, -66.4, -59.65), "PID",
-        "Service Nova Scotia, Nova Scotia Property Records Database map", build_nova_scotia, NS_NOTE),
+    svc("Nova Scotia", "https://data.novascotia.ca/resource/3nka-59nz.json",
+        (43.4, 47.05, -66.4, -59.65), "dnr_id,partialown,hectares",
+        "Nova Scotia Crown land, open data under the Open Government Licence - Nova Scotia", build_ns_crown, NS_NOTE,
+        socrata=True, miss=NS_MISS, roll=False),
     svc("New Brunswick", "https://geonb.snb.ca/arcgis/rest/services/GeoNB_SNB_Parcels/MapServer/0",
         (44.55, 48.1, -69.06, -63.75), "PID,COUNTY,Titles_Status",
         "GeoNB, Service New Brunswick parcels", build_new_brunswick, NB_NOTE),
 ]
 
 
-def matching_services(lat, lon):
-    return [s for s in SERVICES
+def matching_services(lat, lon, services=None):
+    """The files whose box holds the point. County and city files come before statewide ones, else list order."""
+    hits = [s for s in (SERVICES if services is None else services)
             if s["box"][0] <= lat <= s["box"][1] and s["box"][2] <= lon <= s["box"][3]]
+    return sorted(hits, key=lambda s: 0 if s.get("level") == "county" else 1)
 
 
 def in_alaska(lat, lon):
@@ -1184,18 +1979,23 @@ def ownership_gap(lat, lon):
             "Canada has no national owner file. "
             "British Columbia names an owner type. "
             "Saskatchewan identifies the parcel and does not name the owner. "
-            "New Brunswick, Nova Scotia, and Prince Edward Island identify the parcel by PID and do not name the owner. "
-            "Quebec publishes a name, and that service refused the connection, so it is not used. "
-            "Ontario and Alberta keep the owner off the free map."
+            "New Brunswick and Prince Edward Island identify the parcel by PID and do not name the owner. "
+            "Nova Scotia's parcel map is under a restricted, paid licence, so only the open Crown land file is used. "
+            "Ontario, Quebec, Manitoba, and Alberta have no free owner data. "
+            "Quebec's open cadastre gives a lot number and keeps the owner in the paid land register."
         )
     if in_hawaii(lat, lon):
-        return "No free statewide ownership file is connected for Hawaii yet. The brief does not invent an owner."
+        return (
+            "This point is outside the Hawaii parcel files connected here. "
+            "Those give the tax map key and do not name the owner. The brief does not invent an owner."
+        )
     if in_lower_48(lat, lon):
         return (
-            "No free statewide ownership file is connected for this state. "
+            "No free ownership file is connected for this state or county. "
             "Some states publish the owner. "
             "Some, like California, publish the parcel and leave the name out. "
-            "Some keep the roll at the county. "
+            "Some keep the roll at the county, and only some counties are connected. "
+            "Colorado and Nebraska publish statewide parcel services, but they timed out from where this was built. "
             "This click does not guess, and it does not invent an owner."
         )
     return (
@@ -1224,10 +2024,120 @@ async def identify_parcel(client, s, lat, lon):
             for x in data.get("results") or []]
 
 
-async def query_parcel(client, s, lat, lon):
-    """One point query. Projects first when the service has a wkid, else reprojects after a spatial reference error."""
-    if s["identify"]:
-        return await identify_parcel(client, s, lat, lon)
+ENVELOPE_M = 50.0
+
+
+def ring_contains(ring, x, y):
+    """Even-odd test of one ring of [x, y] points."""
+    inside = False
+    for i in range(len(ring)):
+        x1, y1 = ring[i][0], ring[i][1]
+        x2, y2 = ring[i - 1][0], ring[i - 1][1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+def polygon_contains(rings, lat, lon):
+    """Esri rings: outer rings and holes together, so an odd count of crossings means inside."""
+    inside = False
+    for ring in rings or []:
+        if ring_contains(ring, lon, lat):
+            inside = not inside
+    return inside
+
+
+def geometry_distance_m(geom, lat, lon):
+    """Meters from the point to a polygon's edge, or to a point feature. None without a usable geometry."""
+    if not geom:
+        return None
+    if "x" in geom and "y" in geom:
+        return haversine_m(lat, lon, geom["y"], geom["x"])
+    best = None
+    for ring in geom.get("rings") or []:
+        for i in range(len(ring) - 1):
+            d = segment_distance_m(lat, lon, ring[i][1], ring[i][0], ring[i + 1][1], ring[i + 1][0])
+            if best is None or d < best:
+                best = d
+    return best
+
+
+def pick_feature(features, lat, lon):
+    """From an envelope answer, the feature that holds the point, else the nearest one.
+    Returns (feature, None) for a feature that holds the point, (feature, meters) for the nearest,
+    or (None, None) when no feature has a usable geometry."""
+    nearest = None
+    for f in features or []:
+        geom = f.get("geometry") or {}
+        if geom.get("rings") and polygon_contains(geom["rings"], lat, lon):
+            return f, None
+        d = geometry_distance_m(geom, lat, lon)
+        if d is not None and d < 1.0:
+            return f, None
+        if d is not None and (nearest is None or d < nearest[1]):
+            nearest = (f, d)
+    return nearest if nearest else (None, None)
+
+
+def envelope_params(lat, lon, s, half_m=ENVELOPE_M):
+    dlat = half_m / 111320.0
+    dlon = half_m / (111320.0 * max(math.cos(math.radians(lat)), 0.01))
+    params = {
+        "f": "json",
+        "geometry": json.dumps({"xmin": lon - dlon, "ymin": lat - dlat, "xmax": lon + dlon, "ymax": lat + dlat,
+                                "spatialReference": {"wkid": 4326}}),
+        "geometryType": "esriGeometryEnvelope",
+        "inSR": 4326,
+        "outSR": 4326,
+        "spatialRel": "esriSpatialRelIntersects",
+        "returnGeometry": "true",
+        "geometryPrecision": 6,
+        "outFields": s["fields"],
+    }
+    if s["limit"]:
+        params["resultRecordCount"] = 50
+    return params
+
+
+async def envelope_parcel(client, s, lat, lon, strict=False):
+    """The fallback for a server that answers a small box but not a point.
+    A failure here leaves the point answer, which was an empty one, as it was.
+    strict=True is for a file asked only by envelope: a failure there is a failure of the file."""
+    try:
+        r = await client.get(s["url"] + "/query", params=envelope_params(lat, lon, s), timeout=50)
+        r.raise_for_status()
+        data = r.json()
+    except (httpx.HTTPError, ValueError):
+        if strict:
+            raise
+        return []
+    if data.get("error"):
+        if strict:
+            raise ValueError("service error")
+        return []
+    feature, meters = pick_feature(data.get("features") or [], lat, lon)
+    if feature is None:
+        return []
+    hit = {"attributes": feature.get("attributes") or {}}
+    if meters is not None:
+        hit["nearest_m"] = meters
+    return [hit]
+
+
+async def socrata_parcel(client, s, lat, lon):
+    r = await client.get(s["url"], params={
+        "$where": f"intersects(the_geom, 'POINT ({lon} {lat})')", "$select": s["fields"], "$limit": 1,
+    }, timeout=30)
+    r.raise_for_status()
+    rows = r.json()
+    if not isinstance(rows, list):
+        raise ValueError("service error")
+    return [{"attributes": row} for row in rows]
+
+
+async def point_parcel(client, s, lat, lon):
+    """One point query, sent as a JSON point. Projects first when the service has a wkid,
+    else reprojects after a spatial reference error."""
     url = s["url"] + "/query"
     params = None
     if s["wkid"]:
@@ -1273,29 +2183,95 @@ async def query_parcel(client, s, lat, lon):
     return data.get("features") or []
 
 
+async def query_parcel(client, s, lat, lon):
+    """Features at the point. A point miss on a query layer is tried again with a small envelope,
+    and a feature found that way carries nearest_m when it does not hold the point."""
+    if s["socrata"]:
+        return await socrata_parcel(client, s, lat, lon)
+    if s["identify"]:
+        return await identify_parcel(client, s, lat, lon)
+    if s["envelope_first"]:
+        return await envelope_parcel(client, s, lat, lon, strict=True)
+    features = await point_parcel(client, s, lat, lon)
+    if features:
+        return features
+    return await envelope_parcel(client, s, lat, lon)
+
+
+async def try_service(client, s, lat, lon):
+    """("hit", features), ("miss", None), or ("failed", None). Never raises for a service problem."""
+    try:
+        features = await query_parcel(client, s, lat, lon)
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+        return "failed", None
+    return ("hit", features) if features else ("miss", None)
+
+
+def hit_section(s, feature):
+    lines, info = s["build"](feature.get("attributes") or {})
+    lines = list(lines)
+    info = {"raw_owner": "", **info}
+    links = info.pop("links", None)
+    meters = feature.get("nearest_m")
+    if meters is not None:
+        lines.insert(0, f"No parcel in this file holds the exact point. This is the nearest one, {near_dist(meters)} away.")
+        info["nearest_m"] = meters
+    if info.get("owner") and s["roll"]:
+        lines.append("The tax roll can lag a sale. It shows who was assessed, not a title search.")
+    if s["note"]:
+        lines.append(s["note"])
+    return section("holding", "Who holds it", lines, s["source"], "ok", links), info
+
+
+def empty_from_several(asked):
+    """Near a border several statewide boxes hold the point. Name every file asked, since a box is not a border."""
+    names = [s["name"] for s in asked]
+    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    lines = [f"No parcel polygon covers this point in the files asked here: {listed}."]
+    notes = [s["note"] for s in asked if s["note"]]
+    lines += list(dict.fromkeys(notes))
+    if not notes:
+        lines.append("The rolls are connected. An empty answer means no parcel was drawn here, not that the owner was withheld.")
+    return section("holding", "Who holds it", lines, "; ".join(s["source"] for s in asked), "empty")
+
+
 async def holding(client, lat, lon):
+    """County and city files are asked first, then the statewide files, each tier at once.
+    Within a tier the first file to answer with a parcel that holds the point wins. A statewide file only
+    holds its own state, so a box that spills over a border costs time, not the answer.
+    A nearest parcel is used only when no file in either tier holds the point."""
     title = "Who holds it"
     matched = matching_services(lat, lon)
     if not matched:
         return section("holding", title, [ownership_gap(lat, lon)],
                        "No ownership file connected", "empty"), None
-    failed = None
-    for s in matched:
+    failed, nearest = None, None
+    tiers = [[s for s in matched if s.get("level") == "county"], [s for s in matched if s.get("level") != "county"]]
+    for tier in tiers:
+        if not tier:
+            continue
+
+        async def ask(s):
+            return s, await try_service(client, s, lat, lon)
+
+        tasks = [asyncio.ensure_future(ask(s)) for s in tier]
         try:
-            features = await query_parcel(client, s, lat, lon)
-        except (httpx.HTTPError, ValueError, KeyError, IndexError):
-            failed = failed or s
-            continue
-        if not features:
-            continue
-        lines, info = s["build"](features[0].get("attributes") or {})
-        lines = list(lines)
-        if info.get("owner"):
-            lines.append("The tax roll can lag a sale. It shows who was assessed, not a title search.")
-        if s["note"]:
-            lines.append(s["note"])
-        info = {"raw_owner": "", **info}
-        return section("holding", title, lines, s["source"], "ok"), info
+            for done in asyncio.as_completed(tasks):
+                s, (status, features) = await done
+                if status == "failed":
+                    failed = failed or s
+                elif status == "hit":
+                    f = features[0]
+                    if f.get("nearest_m") is None:
+                        return hit_section(s, f)
+                    if nearest is None or f["nearest_m"] < nearest[1]["nearest_m"] or (
+                            f["nearest_m"] == nearest[1]["nearest_m"] and tier.index(s) < tier.index(nearest[0])):
+                        nearest = (s, f)
+        finally:
+            for task in tasks:
+                task.cancel()
+    if nearest:
+        return hit_section(*nearest)
     bc = next((s for s in matched if s["name"] in (
         "British Columbia", "Saskatchewan", "Prince Edward Island", "Nova Scotia", "New Brunswick")), None)
     if not bc and lat >= 49.02 and -141.0 < lon <= -96.5 and not in_alaska(lat, lon):
@@ -1304,8 +2280,14 @@ async def holding(client, lat, lon):
     if failed:
         return section("holding", title, [f"The {failed['name']} roll did not answer."],
                        failed["source"], "error"), None
-    first = bc or matched[0]
-    lines = [f"No {bc['name']} parcel covers this point." if bc else "No parcel polygon covers this point."]
+    statewide = [s for s in matched if s.get("level") != "county"]
+    if not bc and len(statewide) > 1:
+        return empty_from_several(statewide), None
+    first = bc or (statewide or matched)[0]
+    if first["miss"]:
+        lines = [first["miss"]]
+    else:
+        lines = [f"No {bc['name']} parcel covers this point." if bc else "No parcel polygon covers this point."]
     if first["note"]:
         lines.append(first["note"])
     else:
@@ -1917,6 +2899,15 @@ def base_headline(hold_info, land_info, connected=False):
         return f"A private conservation record covers this ground: {land_info['unit']}."
     if land_info:
         return f"This ground is public land: {land_info['unit']}, managed by {land_info['manager']}."
+    if hold_info and hold_info.get("headline"):
+        return hold_info["headline"]
+    if hold_info and hold_info.get("nearest_m") is not None:
+        away = near_dist(hold_info["nearest_m"])
+        if has_owner:
+            return (f"No parcel in the file holds this exact point. "
+                    f"The nearest one, {away} away, is on the roll under {hold_info['owner']}.")
+        return (f"No parcel in the file holds this exact point. "
+                f"The nearest one is {away} away, and the public file does not name its owner.")
     if has_owner and is_public_owner(hold_info["raw_owner"]):
         return f"This ground is public land held by {hold_info['owner']}."
     if hold_info and not has_owner:

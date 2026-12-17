@@ -96,6 +96,17 @@ function render(brief) {
       p.textContent = line;
       block.appendChild(p);
     }
+    for (const link of s.links || []) {
+      if (!/^https:\/\//.test(link.url)) continue;
+      const p = document.createElement("p");
+      const a = document.createElement("a");
+      a.href = link.url;
+      a.textContent = link.label;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      p.appendChild(a);
+      block.appendChild(p);
+    }
     if (s.source) {
       const src = document.createElement("p");
       src.className = "source";
