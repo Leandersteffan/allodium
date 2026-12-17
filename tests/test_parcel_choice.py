@@ -47,6 +47,7 @@ def names(lat, lon):
     (39.1589, -123.2151, "Mendocino County", "California"),
     (37.4894, -119.9678, "Mariposa County", "California"),
     (37.9900, -122.1000, "Contra Costa County", "California"),
+    (34.0537, -118.2428, "Los Angeles County", "California"),
 ])
 def test_county_file_comes_before_the_statewide_file(lat, lon, county, state):
     order = names(lat, lon)
@@ -406,3 +407,12 @@ def test_contra_costa_names_the_owner():
     lines, info = brief.build_contra_costa({"P_OWNER_NM": "SAN RAMON CITY OF", "APN": "218080028"})
     assert lines[0] == "Owner of record: San Ramon City of."
     assert info["county"] == "Contra Costa"
+
+
+def test_los_angeles_names_the_owner_and_skips_an_empty_sale():
+    lines, info = brief.build_los_angeles({"AIN": "5161005906", "OwnerFullName": "L A CITY", "SecondOwner": " ",
+                                           "SitusFullAddress": "200 N SPRING ST LOS ANGELES CA 90012",
+                                           "LastSaleDate": "00000000", "LastSaleAmount": 0})
+    assert lines[0] == "Owner of record: Los Angeles City."
+    assert not any("sale" in l.lower() for l in lines)
+    assert brief.is_public_owner(info["raw_owner"])

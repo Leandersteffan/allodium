@@ -65,6 +65,8 @@ PUBLIC_OWNER = re.compile("|".join([
     # Washington rolls put the place first and a department after: SEATTLE CITY OF FAS, KING COUNTY-FMD FACILITIES
     r"^[a-z .']+ (city|town|county) of\b", r"^[a-z .']+ county ?- ?(?!wide)[a-z]",
     r"^[a-z .']+ county (& )?(internal services|facilities|courthouse|public works)\b",
+    # Los Angeles writes the place and then CITY: L A CITY, LONG BEACH CITY
+    r"^[a-z .'-]+ city$",
     r"\bboard of county commissioners\b", r"\bboard of (county )?supervisors\b", r"\bcity corp(oration)?$",
     r"\bschool district\b", r"\b(jr |junior |community )?college dist(rict)?\b", r"\bisd\b", r"\bboard of education\b", r"\bschool board\b", r"\bpublic schools\b",
     r"\b(housing|port|transit|airport|turnpike|water|sewer|building) auth(ority)?\b", r"\bwater management district\b",
@@ -1855,6 +1857,20 @@ def build_oakland(a):
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Alameda"}
 
 
+def build_los_angeles(a):
+    raw = clean(a.get("OwnerFullName")) or join_nonblank(clean(a.get("OwnerName")), clean(a.get("OwnerOverflow"))) or ""
+    second = clean(a.get("SecondOwner"))
+    owner = tc(re.sub(r"^L A ", "LOS ANGELES ", raw)) if raw else None
+    parcel, addr = clean(a.get("AIN")), one_line(a.get("SitusFullAddress"))
+    lines = parcel_lines(owner, "Owner of record", addr, None, parcel, "AIN")
+    if second:
+        lines.insert(1, f"Second owner: {tc(second)}.")
+    lines += value_lines([("Assessed land value", a.get("Roll_LandValue")),
+                          ("Assessed improvement value", a.get("Roll_ImpValue"))], a.get("Roll_Year"))
+    lines += sale_lines(a.get("LastSaleAmount"), day(a.get("LastSaleDate")))
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Los Angeles"}
+
+
 def build_mariposa(a):
     raw = clean(a.get("OwnerFull")) or ""
     owner, parcel, acres = tc(raw), clean(a.get("APN_D")) or clean(a.get("APN")), positive(a.get("Acres"))
@@ -1988,6 +2004,11 @@ CONTRA_COSTA_NOTE = (
 OAKLAND_NOTE = (
     "This City of Oakland layer names owners inside Oakland only. Elsewhere in Alameda County the assessor "
     "keeps owner names off the web."
+)
+LOS_ANGELES_NOTE = (
+    "This is the assessor parcel layer in an LA County Regional Planning service. "
+    "The LA County Assessor does not show owner names on its own website, so treat a name here as the planning "
+    "department's copy of the roll, not the assessor's publication."
 )
 MARIPOSA_NOTE = "The Mariposa County file names the owner. It carries no values."
 
@@ -2242,6 +2263,11 @@ SERVICES = [
            "https://services2.arcgis.com/wEula7SYiezXcdRv/arcgis/rest/services/Mariposa_County_GIS_TylerTech_FEATURE_SERVICE/FeatureServer/0",
            (37.183, 37.905, -120.396, -119.307), "OwnerFull,APN_D,APN,Acres",
            "Mariposa County parcels", build_mariposa, MARIPOSA_NOTE),
+    county("Los Angeles County", "https://arcgis.gis.lacounty.gov/arcgis/rest/services/DRP/ESGV_Base_Layers/MapServer/81",
+           (33.70, 34.823, -118.952, -117.646),
+           ("AIN,OwnerName,OwnerOverflow,SecondOwner,OwnerFullName,SitusFullAddress,Roll_Year,Roll_LandValue,"
+            "Roll_ImpValue,LastSaleDate,LastSaleAmount"),
+           "LA County Department of Regional Planning, assessor parcels", build_los_angeles, LOS_ANGELES_NOTE),
     county("Contra Costa County",
            "https://gis.sanramon.ca.gov/server/rest/services/Basemaps/Mailing_Parcels_DBView/MapServer/0",
            (37.718, 38.1, -122.43, -121.534), "P_OWNER_NM,APN,Situs_Address",
