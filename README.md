@@ -92,6 +92,15 @@ python3 -m venv .venv
 
 Then open http://127.0.0.1:8766. Port 8765 is often already taken, which is why this project uses 8766.
 
+## Tests
+
+The tests cover the check that decides whether an owner of record is a government holder. They need pytest, which is not in `requirements.txt` because the site does not use it:
+
+```
+.venv/bin/python -m pip install pytest
+.venv/bin/python -m pytest
+```
+
 ## License
 
 The code is released under the MIT license. See `LICENSE`. The license does not cover the records, the imagery, or the map data that a click fetches. Those stay with their sources.

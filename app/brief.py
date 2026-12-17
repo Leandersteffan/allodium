@@ -39,12 +39,40 @@ DESIGNATIONS = {
     "PCON": "Private conservation",
 }
 ACCESS_CODES = {"OA": "open", "RA": "restricted", "XA": "closed", "UK": "unknown"}
-PUBLIC_OWNER = re.compile(
-    r"united states|\busa\b|\bu\.?s\.?a\.?\b|usda|forest service|\bblm\b|"
-    r"bureau of land|state of montana|\bmontana (state|dnrc|fish)|\bdnrc\b|"
-    r"fish,? wildlife|national park",
-    re.I,
+PUBLIC_OWNER = re.compile("|".join([
+    # federal
+    r"\bunited states\b", r"\bu ?s ?a\b", r"\busda\b", r"\bforest service\b", r"\bblm\b",
+    r"\bbureau of (land|reclamation|indian)", r"\bnational park", r"\bfish (and |& )?wildlife",
+    r"\bfederal government\b", r"\bgeneral services administration\b", r"\bcorps of engineers\b",
+    # a state, a commonwealth, and their boards and departments
+    r"^(the )?(state|commonwealth) of\b", r"^[a-z ]+ state of$",
+    r"\bstate (board|department|dept|commission|agency|land|lands|highway|parks?|forest|university)\b",
+    r"\bdep(ar)?t(ment)? of\b", r"\binternal improvement (trust )?fund\b", r"\btiitf\b",
+    r"\bboard of regents\b", r"\bgeneral land office\b", r"\bparks (and|&) wildlife\b",
+    r"\bmontana (state|dnrc|fish)\b", r"\bdnrc\b",
+    # counties, cities, towns, school districts, and public authorities
+    r"^(the )?(city|town|village|township|borough|county|parish) of\b", r"^(the )?city and county of\b",
+    r"^[a-z .'-]+ (county|parish|township|borough)$", r"\bcounty (board|commission|commissioners)\b",
+    r"\bboard of county commissioners\b", r"\bcity corp(oration)?$",
+    r"\bschool district\b", r"\bisd\b", r"\bboard of education\b", r"\bschool board\b", r"\bpublic schools\b",
+    r"\b(housing|port|transit|airport|turnpike|water|sewer) authority\b", r"\bwater management district\b",
+]))
+PRIVATE_FORM = re.compile(
+    r"\b(llc|l l c|inc|incorporated|corp|corporation|company|lp|llp|ltd|limited|bank|partners|partnership|"
+    r"holdings|associates|properties|investments|realty|enterprises|ventures)\b"
 )
+
+
+def is_public_owner(name):
+    """True when an owner of record reads as a government holder.
+    A business form such as LLC or Inc wins, so STATE STREET LLC stays private, unless the name ends in City Corp."""
+    n = re.sub(r"[.,]", " ", (name or "").lower())
+    n = " ".join(n.replace("&", " & ").split())
+    if not n:
+        return False
+    if PRIVATE_FORM.search(n) and not re.search(r"\bcity corp(oration)?$", n):
+        return False
+    return bool(PUBLIC_OWNER.search(n))
 ROAD_CLASSES = {
     "motorway", "trunk", "primary", "secondary", "tertiary", "unclassified",
     "residential", "motorway_link", "trunk_link", "primary_link",
@@ -87,7 +115,7 @@ def temp(c):
 
 
 def title_case(name):
-    keep = {"LLC", "LP", "LLP", "USA", "US", "USDA", "BLM", "II", "III", "IV", "DNRC", "INC"}
+    keep = {"LLC", "LP", "LLP", "USA", "US", "USDA", "BLM", "II", "III", "IV", "DNRC", "INC", "TIITF"}
     small = {"of", "and", "the", "a", "for"}
     words = []
     for i, w in enumerate(name.strip().split()):
@@ -1889,7 +1917,7 @@ def base_headline(hold_info, land_info, connected=False):
         return f"A private conservation record covers this ground: {land_info['unit']}."
     if land_info:
         return f"This ground is public land: {land_info['unit']}, managed by {land_info['manager']}."
-    if has_owner and PUBLIC_OWNER.search(hold_info["raw_owner"]):
+    if has_owner and is_public_owner(hold_info["raw_owner"]):
         return f"This ground is public land held by {hold_info['owner']}."
     if hold_info and not has_owner:
         return parcel_sentence(hold_info)
