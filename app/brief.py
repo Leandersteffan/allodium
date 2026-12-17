@@ -2265,7 +2265,8 @@ async def holding(client, lat, lon):
                     if f.get("nearest_m") is None:
                         return hit_section(s, f)
                     if nearest is None or f["nearest_m"] < nearest[1]["nearest_m"] or (
-                            f["nearest_m"] == nearest[1]["nearest_m"] and tier.index(s) < tier.index(nearest[0])):
+                            f["nearest_m"] == nearest[1]["nearest_m"] and nearest[0] in tier
+                            and tier.index(s) < tier.index(nearest[0])):
                         nearest = (s, f)
         finally:
             for task in tasks:

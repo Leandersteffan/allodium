@@ -205,3 +205,11 @@ def test_no_answer_anywhere_reports_the_statewide_file(monkeypatch):
     assert info is None
     assert sec["status"] == "empty"
     assert sec["source"] == "statewide source"
+
+def test_equal_nearest_parcels_from_both_tiers_keep_the_county_one(monkeypatch):
+    sec, info = run_holding(monkeypatch, two_tiers(), {
+        "County": [{"attributes": {"owner": "County holder"}, "nearest_m": 40.0}],
+        "Statewide": [{"attributes": {"owner": "State holder"}, "nearest_m": 40.0}],
+    })
+    assert info["owner"] == "County holder"
+    assert info["nearest_m"] == 40.0
