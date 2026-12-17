@@ -26,7 +26,7 @@ Allodium does not tell you that you can buy the land, build on it, or take the w
 
 Ten sections. Each names its source. If a service does not answer, that section says so, and the rest still arrives.
 
-- Who holds it: the owner, the owner type, or the parcel, depending on what the public file carries.
+- Who holds it: the owner, the owner type, or the parcel, depending on what the public file carries, and the values on the roll when the file has them.
 - What kind of land it is: the United States public-land inventory, with the manager and the protection class.
 - Indigenous land: whether a tribal or legislative inventory names the ground.
 - Ground cover: what one 10 m satellite pixel from 2023 shows.
@@ -60,6 +60,7 @@ The statewide Alaska file now requires a token, so it is not used. Colorado publ
 - A missing road is not proof that you cannot get there.
 - The weather grid is about ten kilometers, so a valley and the ridge above it can share one number.
 - Owner mailing addresses are not shown.
+- A value on the roll is the assessor's figure, not a sale price. Each value keeps the name the file gives it, such as just value, assessed value, or market value, and those are not the same thing.
 - A 10 m pixel does not say what you may build there.
 - The flood copy is from about October 2022 and leaves out much of ordinary zone X and open water. An empty result is not a promise of dry ground.
 - A soil model is not a hole dug on the spot.

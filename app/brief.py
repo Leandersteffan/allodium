@@ -221,8 +221,61 @@ def county_name(v):
 
 
 def money(v):
-    v = num(v)
+    """Dollars from a number or a numeric string such as "35,000", else None."""
+    v = positive(v.replace(",", "")) if isinstance(v, str) else num(v)
     return f"${v:,.0f}" if v and v > 0 else None
+
+
+ROLL_NOTE = "A value on the roll is the assessor's figure. It is not a sale price."
+
+
+def value_lines(rows, year=None):
+    """Dollar values, each labelled as the file names it. The first one shown carries the roll year."""
+    lines = []
+    year = positive(year)
+    for label, v in rows:
+        m = money(v)
+        if not m:
+            continue
+        if year and not lines:
+            label = f"{label} on the {year:.0f} roll"
+        lines.append(f"{label}: {m}.")
+    if lines:
+        lines.append(ROLL_NOTE)
+    return lines
+
+
+def day(v):
+    """A plain date from epoch milliseconds, YYYYMMDD, YYMMDD, or M/D/YYYY, else None."""
+    d = None
+    if isinstance(v, (int, float)) and v > 0:
+        d = datetime.fromtimestamp(v / 1000, timezone.utc).date()
+    elif isinstance(v, str):
+        v = v.strip()
+        try:
+            if re.fullmatch(r"\d{8}", v):
+                d = date(int(v[:4]), int(v[4:6]), int(v[6:]))
+            elif re.fullmatch(r"\d{6}", v):
+                yy = int(v[:2])
+                year = 2000 + yy if 2000 + yy <= date.today().year else 1900 + yy
+                d = date(year, int(v[2:4]), int(v[4:]))
+            elif re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}", v):
+                mo, dd, yr = (int(x) for x in v.split("/"))
+                d = date(yr, mo, dd)
+        except ValueError:
+            d = None
+    return f"{d.day} {d:%B %Y}" if d else None
+
+
+def sale_lines(price, when=None):
+    """The last sale in the file. A nominal price is said to be nominal."""
+    m = money(price)
+    if not m:
+        return [f"Last sale date in the file: {when}."] if when else []
+    lines = [f"Last sale price in the file: {m}" + (f", {when}." if when else ".")]
+    if positive(str(price).replace(",", "")) < 100:
+        lines.append("A price this low is a nominal figure, not a market price.")
+    return lines
 
 
 def join_nonblank(*parts):
@@ -246,8 +299,8 @@ def build_montana(a):
         lines.append(f"Property type: {a['PropType']}.")
     if a.get("LegalDescriptionShort"):
         lines.append(f"Legal description: {a['LegalDescriptionShort']}.")
-    if isinstance(a.get("TotalValue"), (int, float)) and a["TotalValue"] > 0:
-        lines.append(f"Assessed total value: ${a['TotalValue']:,.0f}.")
+    lines += value_lines([("Total value", a.get("TotalValue")), ("Total land value", a.get("TotalLandValue")),
+                          ("Total building value", a.get("TotalBuildingValue"))], a.get("TaxYear"))
     info = {"owner": title_case(raw) or None, "raw_owner": raw, "county": a.get("CountyName"),
             "acres": a.get("GISAcres"), "type": a.get("PropType"), "parcel": a.get("PARCELID")}
     return lines, info
@@ -277,6 +330,8 @@ def build_idaho(a):
         lines.append(f"County: {county}.")
     if acres:
         lines.append(f"Parcel size: {acres:.1f} acres.")
+    lines += value_lines([("Total value", a.get("VAL_TOTAL")), ("Value of land", a.get("VAL_LAND")),
+                          ("Value of all improvements", a.get("VAL_IMPVTS"))])
     return lines, {"parcel": parcel, "county": county, "acres": acres}
 
 
@@ -287,10 +342,8 @@ def build_washington(a):
         lines.append(f"Parcel id: {parcel}.")
     if addr:
         lines.append(f"Site address: {join_nonblank(addr, city)}.")
-    if money(a.get("VALUE_LAND")):
-        lines.append(f"Assessed land value: {money(a.get('VALUE_LAND'))}.")
-    if money(a.get("VALUE_BLDG")):
-        lines.append(f"Assessed building value: {money(a.get('VALUE_BLDG'))}.")
+    lines += value_lines([("Market land value", a.get("VALUE_LAND")),
+                          ("Market building value", a.get("VALUE_BLDG"))])
     return lines, {"parcel": parcel, "address": addr, "city": city}
 
 
@@ -301,6 +354,8 @@ def build_wyoming(a):
         lines.append(f"Parcel number: {parcel}.")
     if juris:
         lines.append(f"Jurisdiction: {juris}.")
+    lines += value_lines([("Actual value", a.get("actualvalu")), ("Assessed value", a.get("assessedva"))],
+                         a.get("taxyear"))
     return lines, {"parcel": parcel, "county": county_name(a.get("jurisdicti"))}
 
 
@@ -315,6 +370,10 @@ def build_north_carolina(a):
         lines.append(f"Parcel size: {acres:.1f} acres.")
     if county:
         lines.append(f"County: {county}.")
+    kind = tc(a.get("parvaltype"))
+    lines += value_lines([(f"{kind} parcel value" if kind else "Parcel value", a.get("parval")),
+                          ("Land value", a.get("landval")), ("Improved value", a.get("improvval"))])
+    lines += sale_lines(None, day(a.get("saledate")))
     return lines, {"owner": owner, "raw_owner": raw, "address": addr, "city": city, "acres": acres, "county": county}
 
 
@@ -332,6 +391,10 @@ def build_maryland(a):
         lines.append(f"Parcel size: {acres:.1f} acres.")
     if city:
         lines.append(f"City: {city}.")
+    lines += value_lines([("New appraised full value", a.get("NFMTTLVL")),
+                          ("New appraised land value", a.get("NFMLNDVL")),
+                          ("New appraised improvement value", a.get("NFMIMPVL"))])
+    lines += sale_lines(a.get("CONSIDR1"), day(a.get("TRADATE")))
     return lines, {"parcel": parcel, "acres": acres, "city": city}
 
 
@@ -348,6 +411,8 @@ def build_new_york(a):
         lines.append(f"County: {county}.")
     if acres:
         lines.append(f"Parcel size: {acres:.1f} acres.")
+    lines += value_lines([("Total assessed value", a.get("TOTAL_AV")), ("Land assessed value", a.get("LAND_AV")),
+                          ("Full market value", a.get("FULL_MARKET_VAL"))], a.get("ROLL_YR"))
     return lines, {"owner": owner, "raw_owner": raw, "address": addr, "city": muni, "county": county, "acres": acres}
 
 
@@ -364,6 +429,13 @@ def build_connecticut(a):
         lines.append(f"Parcel size: {acres:.1f} acres.")
     if parcel:
         lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Assessed total", a.get("Assessed_Total")), ("Assessed land", a.get("Assessed_Land")),
+                          ("Assessed building", a.get("Assessed_Building")),
+                          ("Appraised land", a.get("Appraised_Land")),
+                          ("Appraised building", a.get("Appraised_Building"))])
+    if lines and lines[-1] == ROLL_NOTE and positive(a.get("Valuation_Year")):
+        lines.insert(-1, f"Valuation year: {positive(a.get('Valuation_Year')):.0f}.")
+    lines += sale_lines(a.get("Sale_Price"), day(a.get("Sale_Date")))
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "city": city or town, "acres": acres}
 
 
@@ -375,6 +447,9 @@ def build_massachusetts(a):
         lines.append(f"Site address: {addr}.")
     if city:
         lines.append(f"City: {city}.")
+    lines += value_lines([("Total value", a.get("TOTAL_VAL")), ("Land value", a.get("LAND_VAL")),
+                          ("Building value", a.get("BLDG_VAL"))], a.get("FY"))
+    lines += sale_lines(a.get("LS_PRICE"), day(a.get("LS_DATE")))
     return lines, {"owner": owner, "raw_owner": raw, "address": addr, "city": city}
 
 
@@ -395,6 +470,9 @@ def build_wisconsin(a):
         lines.append(f"Parcel size: {acres:.1f} acres.")
     if parcel:
         lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Total assessed value", a.get("CNTASSDVALUE")), ("Assessed value of land", a.get("LNDVALUE")),
+                          ("Assessed value of improvements", a.get("IMPVALUE")),
+                          ("Estimated fair market value", a.get("ESTFMKVALUE"))], a.get("TAXROLLYEAR"))
     return lines, {"owner": owner, "raw_owner": owner or "", "address": addr, "city": place,
                    "county": county, "acres": acres, "parcel": parcel}
 
@@ -403,7 +481,6 @@ def build_anchorage(a):
     raw = clean(a.get("Owner_Name")) or ""
     owner, parcel = tc(raw), clean(a.get("Parcel_ID"))
     addr, ptype = clean(a.get("Parcel_Address")), tc(a.get("Property_Type"))
-    value = money(a.get("Appraised_Total_Value"))
     lines = owner_lines(owner)
     if parcel:
         lines.append(f"Parcel id: {parcel}.")
@@ -411,15 +488,17 @@ def build_anchorage(a):
         lines.append(f"Site address: {addr}.")
     if ptype:
         lines.append(f"Property type: {ptype}.")
-    if value:
-        lines.append(f"Appraised total value: {value}.")
+    lines += value_lines([("Appraised total value", a.get("Appraised_Total_Value")),
+                          ("Appraised land value", a.get("Appraised_Land_Value")),
+                          ("Appraised building value", a.get("Appraised_Building_Value")),
+                          ("Taxable value", a.get("Taxable_Value"))], a.get("Appraisal_Year"))
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "type": ptype}
 
 
 def build_fairbanks(a):
     raw = " ".join(p for p in (clean(a.get("OWNER_FIRS")), clean(a.get("OWNER_LAST"))) if p)
     owner, parcel = tc(raw), clean(a.get("PAN"))
-    acres, use, value = num(a.get("ACRES")), tc(a.get("PRIMARY_US")), money(a.get("TOTAL"))
+    acres, use = num(a.get("ACRES")), tc(a.get("PRIMARY_US"))
     parcel = str(parcel) if parcel is not None else None
     lines = owner_lines(owner)
     if acres:
@@ -428,8 +507,8 @@ def build_fairbanks(a):
         lines.append(f"Parcel id: {parcel}.")
     if use:
         lines.append(f"Use: {use}.")
-    if value:
-        lines.append(f"Assessed total value: {value}.")
+    lines += value_lines([("Total value", a.get("TOTAL")), ("Land value", a.get("LAND")),
+                          ("Improvement value", a.get("IMPROVEMEN"))], a.get("TAX_YEAR"))
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "acres": acres}
 
 
@@ -449,6 +528,8 @@ def build_juneau(a):
         lines.append(f"Site address: {addr}.")
     if acres:
         lines.append(f"Parcel size: {acres:.1f} acres.")
+    lines += value_lines([("CAMA value", a.get("AE_CAMAVAL")), ("Land value", a.get("AE_LANDVAL")),
+                          ("Building value", a.get("AE_BLDGVAL"))], a.get("AE_TAXYR"))
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "acres": acres}
 
 
@@ -580,6 +661,8 @@ def build_vermont(a):
         lines.append(f"SPAN: {span}.")
     if year:
         lines.append(f"Grand list year: {year:.0f}.")
+    lines += value_lines([("Listed real value", a.get("REAL_FLV")), ("Listed value of land", a.get("LAND_LV")),
+                          ("Listed value of improvements", a.get("IMPRV_LV"))])
     return lines, {"owner": owner, "raw_owner": raw, "parcel": span, "address": addr, "city": town, "acres": acres}
 
 
@@ -598,6 +681,10 @@ def build_new_jersey(a):
         lines.append(f"Parcel size: {acres:.1f} acres.")
     if pin:
         lines.append(f"Parcel id (municipality, block, lot): {pin}.")
+    lines += value_lines([("Net value", a.get("NET_VALUE")), ("Land value", a.get("LAND_VAL")),
+                          ("Improvement value", a.get("IMPRVT_VAL"))])
+    deed = day(a.get("DEED_DATE"))
+    lines += sale_lines(a.get("SALE_PRICE"), f"deed dated {deed}" if deed else None)
     return lines, {"owner": owner, "raw_owner": raw, "parcel": pin, "address": addr, "city": muni,
                    "county": county, "acres": acres}
 
@@ -615,8 +702,17 @@ def build_florida(a):
         lines.append(f"Parcel id: {parcel}.")
     if acres:
         lines.append(f"Land area on the roll: {acres:.1f} acres.")
-    if year:
+    values = value_lines([("Just value", a.get("JV")), ("Assessed value, school district", a.get("AV_SD")),
+                          ("Taxable value, school district", a.get("TV_SD")), ("Land value", a.get("LND_VAL"))], year)
+    if values:
+        lines += values
+    elif year:
         lines.append(f"Assessment year: {year:.0f}.")
+    sold = None
+    mo, yr = positive(a.get("SALE_MO1")), positive(a.get("SALE_YR1"))
+    if yr and mo and 1 <= mo <= 12:
+        sold = date(int(yr), int(mo), 1).strftime("%B %Y")
+    lines += sale_lines(a.get("SALE_PRC1"), sold)
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city, "acres": acres}
 
 
@@ -654,6 +750,11 @@ def build_minnesota(a):
         lines.append(f"Parcel size: {acres:.1f} acres.")
     if parcel:
         lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Estimated market value", a.get("emv_total")),
+                          ("Estimated market value of land", a.get("emv_land")),
+                          ("Estimated market value of buildings", a.get("emv_bldg")),
+                          ("Tax capacity", a.get("tax_capac"))], a.get("mkt_year"))
+    lines += sale_lines(a.get("sale_value"), day(a.get("sale_date")))
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": place,
                    "county": county, "acres": acres}
 
@@ -721,6 +822,11 @@ def build_arkansas(a):
         lines.append(f"County: {county}.")
     if parcel:
         lines.append(f"Parcel id: {parcel}.")
+    lines += value_lines([("Total value", a.get("totalvalue")), ("Land value", a.get("landvalue")),
+                          ("Improvement value", a.get("impvalue")), ("Assessed value", a.get("assessvalue"))])
+    cama = as_of(a.get("camadate"))
+    if cama and lines and lines[-1] == ROLL_NOTE:
+        lines.insert(-1, f"The county values are dated {cama}.")
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "city": city,
                    "county": county}
 
@@ -740,7 +846,11 @@ def build_texas(a):
         lines.append(f"Property id: {parcel}.")
     if source:
         lines.append(f"Source: {source}.")
-    if year:
+    values = value_lines([("Market value", a.get("MKT_VALUE")), ("Land value", a.get("LAND_VALUE")),
+                          ("Improvement value", a.get("IMP_VALUE"))], year)
+    if values:
+        lines += values
+    elif year:
         lines.append(f"Tax year: {year}.")
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": street or None, "city": city,
                    "county": county}
@@ -822,7 +932,8 @@ def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True,
 SERVICES = [
     svc("Montana", "https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1",
         (44.3, 49.1, -116.1, -104.0),
-        "PARCELID,CountyName,OwnerName,GISAcres,PropType,LegalDescriptionShort,TotalValue,TotalLandValue,TotalBuildingValue",
+        "PARCELID,CountyName,OwnerName,GISAcres,PropType,LegalDescriptionShort,TotalValue,TotalLandValue,TotalBuildingValue,"
+        "TaxYear",
         "Montana State Library cadastral, parcel layer", build_montana),
     svc("California",
         "https://bz1uwWPKUInZBK94.svcs5.arcgis.com/bz1uwWPKUInZBK94/arcgis/rest/services/CA_Statewide_Parcels_Public_view/FeatureServer/0",
@@ -831,7 +942,7 @@ SERVICES = [
         "The public California file does not include the owner name.", 6414),
     svc("Idaho",
         "https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/Public_Idaho_Parcels_/FeatureServer/7",
-        (41.9, 49.1, -117.3, -111.0), "PARCEL_ID,County,ASR_ACRES",
+        (41.9, 49.1, -117.3, -111.0), "PARCEL_ID,County,ASR_ACRES,VAL_TOTAL,VAL_LAND,VAL_IMPVTS",
         "Idaho public parcels", build_idaho,
         "The public Idaho file does not include the owner name, and it only covers some counties."),
     svc("Washington",
@@ -841,11 +952,11 @@ SERVICES = [
         "The public Washington file does not include the owner name."),
     svc("Wyoming",
         "https://services3.arcgis.com/r0iJ85SKZ4zAzz3P/arcgis/rest/services/Wyoming_Parcels_for_2026/FeatureServer/0",
-        (40.9, 45.1, -111.1, -104.0), "parcelnb,jurisdicti",
+        (40.9, 45.1, -111.1, -104.0), "parcelnb,jurisdicti,actualvalu,assessedva,taxyear",
         "Wyoming parcels for 2026", build_wyoming,
         "The public Wyoming file does not include the owner name."),
     svc("North Carolina", "https://services.nconemap.gov/secure/rest/services/NC1Map_Parcels/MapServer/1",
-        (33.8, 36.6, -84.4, -75.4), "ownname,siteadd,scity,gisacres,cntyname",
+        (33.8, 36.6, -84.4, -75.4), "ownname,siteadd,scity,gisacres,cntyname,parval,parvaltype,landval,improvval,saledate",
         "NC OneMap parcels", build_north_carolina),
     svc("Virginia",
         "https://vginmaps.vdem.virginia.gov/arcgis/rest/services/VA_Base_Layers/VA_Parcels/FeatureServer/0",
@@ -853,24 +964,26 @@ SERVICES = [
         "VGIN Virginia parcels", build_virginia,
         "This public extract did not include an owner or a site address."),
     svc("Maryland", "https://mdgeodata.md.gov/imap/rest/services/PlanningCadastre/MD_ParcelBoundaries/MapServer/0",
-        (37.9, 39.8, -79.5, -75.0), "PARCEL,ACRES,CITY",
+        (37.9, 39.8, -79.5, -75.0), "PARCEL,ACRES,CITY,NFMTTLVL,NFMLNDVL,NFMIMPVL,CONSIDR1,TRADATE",
         "Maryland iMAP parcel boundaries", build_maryland,
         "The public Maryland extract used here does not include the owner name."),
     svc("New York",
         "https://services6.arcgis.com/EbVsqZ18sv1kVJ3k/arcgis/rest/services/NYS_Tax_Parcels_Public/FeatureServer/1",
-        (40.5, 45.1, -79.8, -71.8), "PRIMARY_OWNER,PARCEL_ADDR,COUNTY_NAME,MUNI_NAME,ACRES",
+        (40.5, 45.1, -79.8, -71.8), "PRIMARY_OWNER,PARCEL_ADDR,COUNTY_NAME,MUNI_NAME,ACRES,TOTAL_AV,LAND_AV,FULL_MARKET_VAL,ROLL_YR",
         "New York State tax parcels, public", build_new_york),
     svc("Connecticut",
         "https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/Connecticut_CAMA_and_Parcel_Layer/FeatureServer/0",
-        (40.9, 42.1, -73.8, -71.8), "Owner,Town_Name,Land_Acres,Parcel_ID,Property_City",
+        (40.9, 42.1, -73.8, -71.8), ("Owner,Town_Name,Land_Acres,Parcel_ID,Property_City,Assessed_Total,Assessed_Land,Assessed_Building,"
+         "Appraised_Land,Appraised_Building,Valuation_Year,Sale_Price,Sale_Date"),
         "Connecticut parcel and CAMA layer", build_connecticut, None, 6434),
     svc("Massachusetts",
         "https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0",
-        (41.2, 42.9, -73.5, -69.9), "OWNER1,SITE_ADDR,CITY",
+        (41.2, 42.9, -73.5, -69.9), "OWNER1,SITE_ADDR,CITY,TOTAL_VAL,LAND_VAL,BLDG_VAL,FY,LS_PRICE,LS_DATE",
         "Massachusetts property tax parcels", build_massachusetts),
     svc("Wisconsin",
         "https://services3.arcgis.com/n6uYoouQZW75n5WI/arcgis/rest/services/Wisconsin_Statewide_Parcels_DB/FeatureServer/0",
-        (42.4, 47.1, -92.9, -86.8), "OWNERNME1,SITEADRESS,PLACENAME,DEEDACRES,CONAME,PARCELID",
+        (42.4, 47.1, -92.9, -86.8), ("OWNERNME1,SITEADRESS,PLACENAME,DEEDACRES,CONAME,PARCELID,CNTASSDVALUE,LNDVALUE,IMPVALUE,"
+         "ESTFMKVALUE,TAXROLLYEAR"),
         "Wisconsin statewide parcels, V12", build_wisconsin),
     svc("Utah",
         "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahStatewideParcels/FeatureServer/0",
@@ -878,14 +991,16 @@ SERVICES = [
         "UGRC Utah statewide parcels", build_utah, UT_NOTE),
     svc("Vermont",
         "https://services1.arcgis.com/BkFxaEFNwHqX3tAw/arcgis/rest/services/FS_VCGI_OPENDATA_Cadastral_VTPARCELS_poly_standardized_parcels_SP_v1/FeatureServer/0",
-        (42.72, 45.02, -73.44, -71.46), "SPAN,TOWN,TNAME,OWNER1,E911ADDR,ACRESGL,GLYEAR,MATCHSTAT",
+        (42.72, 45.02, -73.44, -71.46), "SPAN,TOWN,TNAME,OWNER1,E911ADDR,ACRESGL,GLYEAR,MATCHSTAT,REAL_FLV,LAND_LV,IMPRV_LV",
         "VCGI Vermont standardized parcels with the grand list", build_vermont),
     svc("New Jersey", "https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0",
-        (38.92, 41.36, -75.56, -73.89), "PAMS_PIN,PROP_LOC,MUN_NAME,COUNTY,CALC_ACRE,OWNER_NAME",
+        (38.92, 41.36, -75.56, -73.89), ("PAMS_PIN,PROP_LOC,MUN_NAME,COUNTY,CALC_ACRE,OWNER_NAME,NET_VALUE,LAND_VAL,IMPRVT_VAL,SALE_PRICE,"
+         "DEED_DATE"),
         "NJGIN parcels with MOD-IV tax list attributes", build_new_jersey),
     svc("Florida",
         "https://services9.arcgis.com/Gh9awoU677aKree0/arcgis/rest/services/Florida_Statewide_Cadastral/FeatureServer/0",
-        (24.4, 31.0, -87.64, -79.97), "PARCEL_ID,OWN_NAME,PHY_ADDR1,PHY_CITY,LND_SQFOOT,ASMNT_YR",
+        (24.4, 31.0, -87.64, -79.97), ("PARCEL_ID,OWN_NAME,PHY_ADDR1,PHY_CITY,LND_SQFOOT,ASMNT_YR,JV,AV_SD,TV_SD,LND_VAL,SALE_PRC1,SALE_YR1,"
+         "SALE_MO1"),
         "Florida Department of Revenue statewide cadastral, via the Florida Geographic Information Office",
         build_florida, None, None, False),
     svc("Ohio", "https://gis.ohiodnr.gov/arcgis/rest/services/OIT_Services/odnr_landbase/MapServer/4",
@@ -899,7 +1014,8 @@ SERVICES = [
     svc("Minnesota",
         "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_mngeo/plan_parcels_open/FeatureServer/0",
         (43.49, 49.39, -97.24, -89.48),
-        "county_pin,co_name,ctu_name,owner_name,acres_poly,anumber,st_pre_dir,st_name,st_pos_typ,st_pos_dir",
+        ("county_pin,co_name,ctu_name,owner_name,acres_poly,anumber,st_pre_dir,st_name,st_pos_typ,st_pos_dir,"
+         "emv_total,emv_land,emv_bldg,tax_capac,mkt_year,sale_value,sale_date"),
         "MnGeo parcels compiled from opt-in open data counties", build_minnesota, MN_NOTE, None, False),
     svc("Indiana",
         "https://gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_Current/FeatureServer/0",
@@ -910,7 +1026,7 @@ SERVICES = [
         (34.98, 36.68, -90.31, -81.64), "OWNER,ADDRESS,COUNTY_NAME,DEEDAC,PARCELID",
         "Tennessee property boundaries, public use", build_tennessee, TN_NOTE),
     svc("Arkansas", "https://gis.arkansas.gov/arcgis/rest/services/FEATURESERVICES/Planning_Cadastre/FeatureServer/6",
-        (33.0, 36.5, -94.62, -89.64), "ownername,parcelid,county,adrlabel,adrcity",
+        (33.0, 36.5, -94.62, -89.64), "ownername,parcelid,county,adrlabel,adrcity,totalvalue,landvalue,impvalue,assessvalue,camadate",
         "Arkansas GIS Office parcel polygons", build_arkansas),
     svc("Texas",
         "https://feature.geographic.texas.gov/arcgis/rest/services/Parcels/stratmap_land_parcels_48_most_recent/MapServer/0",
@@ -920,16 +1036,17 @@ SERVICES = [
     svc("Anchorage",
         "https://services2.arcgis.com/Ce3DhLRthdwbHlfF/ArcGIS/rest/services/PropertyInformation_Hosted/FeatureServer/0",
         (60.85, 61.48, -150.5, -148.4),
-        "Parcel_ID,Owner_Name,Parcel_Address,Property_Type,Appraised_Total_Value",
+        ("Parcel_ID,Owner_Name,Parcel_Address,Property_Type,Appraised_Total_Value,Appraised_Land_Value,"
+         "Appraised_Building_Value,Taxable_Value,Appraisal_Year"),
         "Municipality of Anchorage property information", build_anchorage),
     svc("Fairbanks North Star",
         "https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/9",
-        (63.7, 66.0, -149.8, -145.5), "OWNER_LAST,OWNER_FIRS,ACRES,PAN,PRIMARY_US,TOTAL",
+        (63.7, 66.0, -149.8, -145.5), "OWNER_LAST,OWNER_FIRS,ACRES,PAN,PRIMARY_US,TOTAL,LAND,IMPROVEMEN,TAX_YEAR",
         "Alaska DNR open data, Fairbanks North Star borough parcels, archive",
         build_fairbanks, ARCHIVE_NOTE, 3338),
     svc("Juneau",
         "https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/3",
-        (57.9, 58.7, -135.3, -133.7), "OWNERS,TAX_ID,SITE_ADDRS,PRC_ACRES",
+        (57.9, 58.7, -135.3, -133.7), "OWNERS,TAX_ID,SITE_ADDRS,PRC_ACRES,AE_CAMAVAL,AE_LANDVAL,AE_BLDGVAL,AE_TAXYR",
         "Alaska DNR open data, Juneau parcels, archive", build_juneau, ARCHIVE_NOTE, 3338),
     svc("North Slope",
         "https://arcgis.dnr.alaska.gov/arcgis/rest/services/OpenData/Administrative_BoroughParcels/FeatureServer/8",
