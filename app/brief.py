@@ -1758,12 +1758,38 @@ def build_lincoln_wa(a):
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Lincoln"}
 
 
-def build_king_public(a):
-    raw = clean(a.get("KCTP_NAME")) or ""
-    owner, parcel = tc(raw), clean(a.get("PIN"))
+KING_LINK = "https://blue.kingcounty.com/Assessor/eRealProperty/Dashboard.aspx?ParcelNbr="
+
+
+def build_king(a):
+    """King County parcels, with the public taxpayer and the latest sale in the last three years joined by PIN.
+    A public taxpayer wins over a buyer. A buyer is named as the buyer in that sale, not as the taxpayer."""
+    parcel = clean(a.get("PIN"))
+    public = clean(a.get("pub_KCTP_NAME"))
+    buyer = clean(a.get("sale_buyername"))
+    when = day(a.get("sale_SaleDate"))
+    if public:
+        raw, label = public, "Taxpayer of record"
+    elif buyer:
+        raw, label = buyer, (f"Buyer in the sale of {when}" if when else "Buyer in the latest sale")
+    else:
+        raw, label = "", None
+    owner = tc(raw) if raw else None
     addr = join_nonblank(one_line(a.get("ADDR_FULL")), tc(a.get("CTYNAME")))
-    lines = parcel_lines(owner, "Taxpayer of record", addr, None, parcel, "Parcel number")
-    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "King"}
+    lines = parcel_lines(owner, label, addr, num(a.get("KCA_ACRES")), parcel, "Parcel number")
+    if not owner:
+        lines.insert(0, "King County names no owner for this parcel in a free file. It is not public land "
+                        "and has not sold in the last three years.")
+    lines += value_lines([("Appraised land value", a.get("APPRLNDVAL")),
+                          ("Appraised improvement value", a.get("APPR_IMPR"))])
+    if buyer and not public:
+        lines += sale_lines(a.get("sale_SalePrice"), when)
+        lines.append("A buyer named here may have sold since. The assessor's page names the current taxpayer.")
+    info = {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "King",
+            "acres": num(a.get("KCA_ACRES"))}
+    if parcel and re.fullmatch(r"\d{10}", parcel):
+        info["links"] = [{"label": WA_PAGE_LABELS["033"], "url": KING_LINK + parcel}]
+    return lines, info
 
 
 def build_san_diego(a):
@@ -1925,9 +1951,9 @@ LINCOLN_WA_NOTE = (
     "The Lincoln County file names the title owner and carries no values. "
     "The service does not say who publishes it."
 )
-KING_PUBLIC_NOTE = (
-    "King County's publicly owned lands layer names the taxpayer only where it is a public body. "
-    "King County publishes no owner name for other parcels."
+KING_NOTE = (
+    "King County publishes owner names in two free layers: publicly owned land, and sales in the last three years. "
+    "Other parcels carry no name in any free King County file."
 )
 SAN_DIEGO_NOTE = (
     "This is the assessor parcel layer in San Diego County's planning service. "
@@ -1942,7 +1968,8 @@ MARIPOSA_NOTE = "The Mariposa County file names the owner. It carries no values.
 
 
 def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True, identify=False,
-        level="state", socrata=False, miss=None, roll=True, envelope_first=False, where=None):
+        level="state", socrata=False, miss=None, roll=True, envelope_first=False, where=None,
+        joins=None, join_key=None, join_pattern=None):
     """limit=False leaves out resultRecordCount, which some hosts reject on a point query.
     identify=True asks the map service to identify, for a layer that does not allow a query.
     level="county" puts a county or city file ahead of the statewide files that share its box.
@@ -1950,11 +1977,13 @@ def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True,
     miss replaces the general sentence when the file has nothing at the point.
     roll=False leaves out the tax-roll sentence, for a file that is not a tax roll.
     envelope_first=True skips the point query, for a server where a point is slow or misses and a small box is not.
-    where narrows a query layer to some rows, for a file that keeps several rows for one parcel."""
+    where narrows a query layer to some rows, for a file that keeps several rows for one parcel.
+    joins are other layers asked by the parcel's join_key after a hit. Their fields come back with each join's
+    prefix. join_pattern is the shape a key must have before it goes into a where clause."""
     return {"name": name, "url": url, "box": box, "fields": fields, "source": source,
             "build": build, "note": note, "wkid": wkid, "limit": limit, "identify": identify,
             "level": level, "socrata": socrata, "miss": miss, "roll": roll, "envelope_first": envelope_first,
-            "where": where}
+            "where": where, "joins": joins or [], "join_key": join_key, "join_pattern": join_pattern}
 
 
 def county(name, url, box, fields, source, build, note=None, **kw):
@@ -2157,10 +2186,17 @@ SERVICES = [
     county("Lincoln County, Washington", "https://services3.arcgis.com/caAn57sZq4ktyly4/arcgis/rest/services/Parcel/FeatureServer/0",
            (47.26, 47.958, -118.98, -117.819), "TitleOwner,ParcelNum,Situs",
            "Lincoln County, Washington, parcels", build_lincoln_wa, LINCOLN_WA_NOTE),
-    county("King County public land",
-           "https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/7",
-           (47.084, 47.781, -122.542, -121.065), "KCTP_NAME,PIN,ADDR_FULL,CTYNAME",
-           "King County publicly owned lands", build_king_public, KING_PUBLIC_NOTE),
+    county("King County",
+           "https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/2",
+           (47.084, 47.781, -122.542, -121.065), "PIN,ADDR_FULL,CTYNAME,KCA_ACRES,APPRLNDVAL,APPR_IMPR",
+           "King County parcels, publicly owned lands, and sales in the last three years", build_king, KING_NOTE,
+           roll=False, join_key="PIN", join_pattern=r"\d{10}", joins=[
+               {"url": "https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/7",
+                "key": "PIN", "fields": "KCTP_NAME", "prefix": "pub_"},
+               {"url": "https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/3",
+                "key": "PIN", "fields": "buyername,SaleDate,SalePrice", "prefix": "sale_",
+                "order": "SaleDate DESC"},
+           ]),
     county("San Diego County", "https://gis-public.sandiegocounty.gov/arcgis/rest/services/PDS/PDS_Layers/MapServer/0",
            (32.529, 33.506, -117.612, -116.08),
            ("OWN_NAME1,OWN_NAME2,OWN_NAME3,APN,SITUS_ADDRESS,SITUS_PRE_DIR,SITUS_STREET,SITUS_SUFFIX,SITUS_POST_DIR,"
@@ -2658,12 +2694,40 @@ async def query_parcel(client, s, lat, lon):
     return await envelope_parcel(client, s, lat, lon)
 
 
+async def join_layers(client, s, feature):
+    """Fills a hit with the first row of each joined layer. A join that fails leaves its fields out."""
+    a = feature.setdefault("attributes", {})
+    key = clean(a.get(s["join_key"]))
+    if not key or not re.fullmatch(s["join_pattern"] or r"[\w-]+", str(key)):
+        return
+
+    async def one(j):
+        params = {"f": "json", "where": f"{j['key']} = '{key}'", "outFields": j["fields"],
+                  "returnGeometry": "false", "resultRecordCount": 1}
+        if j.get("order"):
+            params["orderByFields"] = j["order"]
+        try:
+            r = await client.get(j["url"] + "/query", params=params, timeout=30)
+            r.raise_for_status()
+            data = r.json()
+        except (httpx.HTTPError, ValueError):
+            return
+        rows = data.get("features") or [] if isinstance(data, dict) else []
+        if rows:
+            for k, v in (rows[0].get("attributes") or {}).items():
+                a[j["prefix"] + k] = v
+
+    await asyncio.gather(*(one(j) for j in s["joins"]))
+
+
 async def try_service(client, s, lat, lon):
     """("hit", features), ("miss", None), or ("failed", None). Never raises for a service problem."""
     try:
         features = await query_parcel(client, s, lat, lon)
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
         return "failed", None
+    if features and s.get("joins"):
+        await join_layers(client, s, features[0])
     return ("hit", features) if features else ("miss", None)
 
 

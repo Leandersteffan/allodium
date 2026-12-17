@@ -40,7 +40,7 @@ def names(lat, lon):
     (48.1778, -117.0480, "Pend Oreille County", "Washington"),
     (45.6942, -121.8840, "Skamania County", "Washington"),
     (47.6555, -118.1479, "Lincoln County, Washington", "Washington"),
-    (47.6039, -122.3301, "King County public land", "Washington"),
+    (47.6039, -122.3301, "King County", "Washington"),
     (32.7225, -117.1721, "San Diego County", "California"),
     (34.1064, -117.2887, "San Bernardino County", "California"),
     (38.7275, -120.8264, "El Dorado County", "California"),
@@ -125,7 +125,7 @@ def test_washington_counties_keep_the_order_they_were_added_in():
         "Clark County, inside Battle Ground", "Thurston County", "Yakima County", "Whatcom County", "Benton County",
         "Skagit County", "Grant County", "Island County", "Chelan County", "Clallam County", "Mason County",
         "Walla Walla County", "Kittitas County", "Pend Oreille County", "Skamania County",
-        "Lincoln County, Washington", "King County public land",
+        "Lincoln County, Washington", "King County",
     ]
 
 
@@ -134,7 +134,6 @@ def test_no_copy_by_a_consultant_or_nonprofit_is_connected():
     for host in ("A1mc9jYGh92BooOr", "HWBSgnJp58geleBu", "0f1lEgyGhvhdHiGE", "y8bkPZiS2xXhSsGl",
                  "RS42cddEKpypuvEN", "geodataservices.wdfw.wa.gov", "Flood_Modeling_Base_Layers"):
         assert host not in urls
-    assert not any("MapServer/3" in s["url"] and "KingCo_PropertyInfo" in s["url"] for s in brief.SERVICES)
 
 
 def test_a_where_clause_goes_with_the_box_query():
@@ -331,3 +330,63 @@ def test_equal_nearest_parcels_from_both_tiers_keep_the_county_one(monkeypatch):
     })
     assert info["owner"] == "County holder"
     assert info["nearest_m"] == 40.0
+
+
+# ---------- King County joins ----------
+
+def test_king_names_the_public_taxpayer_first():
+    lines, info = brief.build_king({"PIN": "0942000810", "ADDR_FULL": "516 3RD AVE", "CTYNAME": "SEATTLE",
+                                    "APPRLNDVAL": 1000000, "APPR_IMPR": 0, "pub_KCTP_NAME": "KING COUNTY-FMD",
+                                    "sale_buyername": "SOMEONE ELSE", "sale_SaleDate": 1745193600000})
+    assert lines[0].startswith("Taxpayer of record: King County-")
+    assert not any(l.startswith("Last sale") or "Buyer" in l for l in lines)
+    assert info["links"][0]["url"].endswith("0942000810")
+
+
+def test_king_names_a_recent_buyer_as_the_buyer():
+    lines, info = brief.build_king({"PIN": "1565930290", "sale_buyername": "ACME HOLDINGS LLC",
+                                    "sale_SaleDate": 1745193600000, "sale_SalePrice": 680000})
+    assert lines[0] == "Buyer in the sale of 21 April 2025: Acme Holdings LLC."
+    assert any("may have sold since" in l for l in lines)
+    assert any("$680,000" in l for l in lines)
+
+
+def test_king_without_a_name_says_why():
+    lines, info = brief.build_king({"PIN": "1565930290", "APPRLNDVAL": 500000})
+    assert info["owner"] is None
+    assert "has not sold in the last three years" in lines[0]
+
+
+def test_a_join_asks_each_layer_by_pin_and_keeps_the_newest_sale():
+    sent = []
+
+    class Reply:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"features": [{"attributes": r} for r in self.rows]}
+
+    class Client:
+        async def get(self, url, params=None, timeout=None):
+            sent.append((url, params))
+            return Reply([{"buyername": "A"}] if url.endswith("/3/query") else [])
+
+    king = next(s for s in brief.SERVICES if s["name"] == "King County")
+    f = {"attributes": {"PIN": "1565930290"}}
+    asyncio.run(brief.join_layers(Client(), king, f))
+    assert f["attributes"]["sale_buyername"] == "A"
+    sale = next(p for u, p in sent if u.endswith("/3/query"))
+    assert sale["where"] == "PIN = '1565930290'" and sale["orderByFields"] == "SaleDate DESC"
+
+
+def test_a_join_key_of_the_wrong_shape_is_not_sent():
+    class Client:
+        async def get(self, *a, **k):
+            raise AssertionError("no request expected")
+
+    king = next(s for s in brief.SERVICES if s["name"] == "King County")
+    asyncio.run(brief.join_layers(Client(), king, {"attributes": {"PIN": "1' OR '1'='1"}}))
