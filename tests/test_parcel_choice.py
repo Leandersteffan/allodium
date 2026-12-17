@@ -41,6 +41,11 @@ def names(lat, lon):
     (45.6942, -121.8840, "Skamania County", "Washington"),
     (47.6555, -118.1479, "Lincoln County, Washington", "Washington"),
     (47.6039, -122.3301, "King County public land", "Washington"),
+    (32.7225, -117.1721, "San Diego County", "California"),
+    (34.1064, -117.2887, "San Bernardino County", "California"),
+    (38.7275, -120.8264, "El Dorado County", "California"),
+    (39.1589, -123.2151, "Mendocino County", "California"),
+    (37.4894, -119.9678, "Mariposa County", "California"),
 ])
 def test_county_file_comes_before_the_statewide_file(lat, lon, county, state):
     order = names(lat, lon)
@@ -84,6 +89,9 @@ def test_statewide_files_keep_list_order():
     (46.7298, -117.1817, "Spokane County"),     # Pullman
     (49.2827, -123.1207, "Whatcom County"),     # Vancouver, British Columbia
     (47.2529, -122.4443, "Snohomish County"),   # Tacoma
+    (34.0522, -118.2437, "San Bernardino County"),  # Los Angeles
+    (32.5149, -117.0382, "San Diego County"),   # Tijuana
+    (38.5816, -121.4944, "El Dorado County"),   # Sacramento
 ])
 def test_county_boxes_stay_near_their_county(lat, lon, absent):
     assert absent not in names(lat, lon)
@@ -95,7 +103,9 @@ def test_every_county_box_is_tight():
             continue
         south, north, west, east = s["box"]
         assert south < north and west < east, s["name"]
-        assert north - south < 3.0 and east - west < 3.0, s["name"]
+        # San Bernardino is the largest county in the lower 48, 3.7 degrees from west to east.
+        wide = 4.0 if s["name"] == "San Bernardino County" else 3.0
+        assert north - south < 3.0 and east - west < wide, s["name"]
 
 
 def test_battle_ground_sits_inside_the_clark_box():
@@ -117,6 +127,14 @@ def test_washington_counties_keep_the_order_they_were_added_in():
         "Walla Walla County", "Kittitas County", "Pend Oreille County", "Skamania County",
         "Lincoln County, Washington", "King County public land",
     ]
+
+
+def test_no_copy_by_a_consultant_or_nonprofit_is_connected():
+    urls = " ".join(s["url"] for s in brief.SERVICES)
+    for host in ("A1mc9jYGh92BooOr", "HWBSgnJp58geleBu", "0f1lEgyGhvhdHiGE", "y8bkPZiS2xXhSsGl",
+                 "RS42cddEKpypuvEN", "geodataservices.wdfw.wa.gov", "Flood_Modeling_Base_Layers"):
+        assert host not in urls
+    assert not any("MapServer/3" in s["url"] and "KingCo_PropertyInfo" in s["url"] for s in brief.SERVICES)
 
 
 def test_a_where_clause_goes_with_the_box_query():

@@ -1766,6 +1766,58 @@ def build_king_public(a):
     return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "King"}
 
 
+def build_san_diego(a):
+    raw = clean(a.get("OWN_NAME1")) or ""
+    owner = tc(join_nonblank(raw, clean(a.get("OWN_NAME2")), clean(a.get("OWN_NAME3"))) or "")
+    parcel, acres = clean(a.get("APN")), num(a.get("ACREAGE"))
+    street = one_line(" ".join(str(clean(a.get(k)) or "") for k in
+                               ("SITUS_ADDRESS", "SITUS_PRE_DIR", "SITUS_STREET", "SITUS_SUFFIX", "SITUS_POST_DIR")))
+    addr = join_nonblank(street, tc(a.get("SITUS_COMMUNITY")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "APN")
+    lines += value_lines([("Total assessed value", a.get("ASR_TOTAL")), ("Assessed land value", a.get("ASR_LAND")),
+                          ("Assessed improvement value", a.get("ASR_IMPR"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "San Diego",
+                   "acres": acres}
+
+
+def build_san_bernardino(a):
+    raw = clean(a.get("OWNER_NAME")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("APN")), num(a.get("ACREAGE"))
+    street = one_line(" ".join(str(clean(a.get(k)) or "") for k in
+                               ("SITUS_NBR", "SITUS_PREDIR", "SITUS_NAME", "SITUS_TYPE")))
+    addr = join_nonblank(street, tc(a.get("SITUS_CITY")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "APN")
+    lines += value_lines([("Assessed land value", a.get("LAND_VALUE")),
+                          ("Assessed improvement value", a.get("IMPR_VALUE"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "San Bernardino",
+                   "acres": acres}
+
+
+def build_el_dorado(a):
+    raw = clean(a.get("OWNER_NAME")) or ""
+    owner, parcel, addr = tc(raw), clean(a.get("PRCL_ID")), one_line(a.get("PRCL_ADDR"))
+    if addr and addr.upper() == "UNASSIGNED":
+        addr = None
+    lines = parcel_lines(owner, "Owner of record", addr, None, parcel, "APN")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "El Dorado"}
+
+
+def build_mendocino(a):
+    raw = clean(a.get("OWNER")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("APNFULL")) or clean(a.get("APN")), num(a.get("ACRES"))
+    addr = join_nonblank(one_line(a.get("SITUS_ADD")), tc(a.get("SITUS_CTY")))
+    lines = parcel_lines(owner, "Owner of record", addr, acres, parcel, "APN")
+    lines += value_lines([("Assessed land value", a.get("LANDV")), ("Assessed improvement value", a.get("IMPV"))])
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Mendocino",
+                   "acres": acres}
+
+
+def build_mariposa(a):
+    raw = clean(a.get("OwnerFull")) or ""
+    owner, parcel, acres = tc(raw), clean(a.get("APN_D")) or clean(a.get("APN")), positive(a.get("Acres"))
+    lines = parcel_lines(owner, "Owner of record", None, acres, parcel, "APN")
+    return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "county": "Mariposa", "acres": acres}
+
 
 ARCHIVE_NOTE = "This is an archived borough extract, not the live assessor roll."
 NORTH_SLOPE_NOTE = (
@@ -1877,7 +1929,16 @@ KING_PUBLIC_NOTE = (
     "King County's publicly owned lands layer names the taxpayer only where it is a public body. "
     "King County publishes no owner name for other parcels."
 )
-
+SAN_DIEGO_NOTE = (
+    "This is the assessor parcel layer in San Diego County's planning service. "
+    "It is a working layer, not a published open-data file."
+)
+SAN_BERNARDINO_NOTE = (
+    "This is a San Bernardino County layer kept for its permit system, not a published open-data file, "
+    "so it can change without notice."
+)
+EL_DORADO_NOTE = "This is a November 2022 snapshot published by El Dorado County, not the live roll. It carries no values."
+MARIPOSA_NOTE = "The Mariposa County file names the owner. It carries no values."
 
 
 def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True, identify=False,
@@ -2100,6 +2161,26 @@ SERVICES = [
            "https://gismaps.kingcounty.gov/arcgis/rest/services/Property/KingCo_PropertyInfo/MapServer/7",
            (47.084, 47.781, -122.542, -121.065), "KCTP_NAME,PIN,ADDR_FULL,CTYNAME",
            "King County publicly owned lands", build_king_public, KING_PUBLIC_NOTE),
+    county("San Diego County", "https://gis-public.sandiegocounty.gov/arcgis/rest/services/PDS/PDS_Layers/MapServer/0",
+           (32.529, 33.506, -117.612, -116.08),
+           ("OWN_NAME1,OWN_NAME2,OWN_NAME3,APN,SITUS_ADDRESS,SITUS_PRE_DIR,SITUS_STREET,SITUS_SUFFIX,SITUS_POST_DIR,"
+            "SITUS_COMMUNITY,ACREAGE,ASR_TOTAL,ASR_LAND,ASR_IMPR"),
+           "San Diego County Planning and Development Services, assessor parcels", build_san_diego, SAN_DIEGO_NOTE),
+    county("San Bernardino County",
+           "https://services.arcgis.com/aA3snZwJfFkVyDuP/arcgis/rest/services/Accela_Master_pp/FeatureServer/0",
+           (33.871, 35.81, -117.803, -114.131),
+           "OWNER_NAME,APN,SITUS_NBR,SITUS_PREDIR,SITUS_NAME,SITUS_TYPE,SITUS_CITY,ACREAGE,LAND_VALUE,IMPR_VALUE",
+           "San Bernardino County parcels, permit system layer", build_san_bernardino, SAN_BERNARDINO_NOTE),
+    county("El Dorado County", "https://services.arcgis.com/UHg8l1wC48WQyDSO/arcgis/rest/services/2021_Parcel_Layer/FeatureServer/0",
+           (38.502, 39.068, -121.142, -119.877), "OWNER_NAME,PRCL_ID,PRCL_ADDR",
+           "County of El Dorado, 2022 parcel layer", build_el_dorado, EL_DORADO_NOTE),
+    county("Mendocino County", "https://services8.arcgis.com/vVsGmpWOxUEQGPFl/arcgis/rest/services/Assessors_Parcels/FeatureServer/0",
+           (38.758, 40.003, -124.135, -122.821), "OWNER,APNFULL,APN,SITUS_ADD,SITUS_CTY,ACRES,LANDV,IMPV",
+           "Mendocino County Planning and Building Services, assessor parcels", build_mendocino),
+    county("Mariposa County",
+           "https://services2.arcgis.com/wEula7SYiezXcdRv/arcgis/rest/services/Mariposa_County_GIS_TylerTech_FEATURE_SERVICE/FeatureServer/0",
+           (37.183, 37.905, -120.396, -119.307), "OwnerFull,APN_D,APN,Acres",
+           "Mariposa County parcels", build_mariposa, MARIPOSA_NOTE),
     svc("Montana", "https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1",
         (44.3, 49.1, -116.1, -104.0),
         "PARCELID,CountyName,OwnerName,GISAcres,PropType,LegalDescriptionShort,TotalValue,TotalLandValue,TotalBuildingValue,"
