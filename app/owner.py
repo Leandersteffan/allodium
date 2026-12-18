@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 import httpx
 
 from . import brief, owner_land
+from . import owner_kind as kinds
+from . import names as namelists
 from .owner_kind import is_org, owner_kind, page_owner
 from .owner_net import BUSY_LINE, Busy, Failed, client, fetch, get_json
 
@@ -149,16 +151,42 @@ TRUSTEE = re.compile(r"\b(CO[ -]?)?(TR|TRS|TTEE|TTEES|TRUSTEE|TRUSTEES)\b")
 TRUST_WORD = re.compile(r"\bTRUST\b")
 
 
-def person_name(raw):
-    """LAST,FIRST M -> First M Last. A name with no comma stays in the record's order."""
+def tidy(name):
+    return " ".join(w.upper() if len(w) == 1 else w for w in brief.title_case(name).split())
+
+
+def person_name(raw, habit=None):
+    """LAST,FIRST M or LAST FIRST M -> First M Last. habit: how often the file writes the family name first."""
     raw = " ".join(raw.replace(" ,", ",").split()).strip(" ,&")
     if "," in raw:
         last, first = [x.strip() for x in raw.split(",", 1)]
-        raw = f"{first} {last}".strip()
-    return " ".join(w.upper() if len(w) == 1 else w for w in brief.title_case(raw).split())
+        return tidy(f"{first} {last}".strip())
+    return tidy(" ".join(namelists.order(raw.upper().split(), habit)[0]))
 
 
-def trust_parts(name):
+def names_in(parts, habit=None):
+    """People from the parts of an owner line split at &. A part that is one first name shares the family
+    name before it (HINDEMITH JESSE & DEBRA). Gives the names and whether every order was clear."""
+    people, family, sure = [], None, True
+    for part in parts:
+        part = " ".join(part.replace(" ,", ",").split()).strip(" ,&").upper()
+        if "," in part:
+            family = family or part.split(",")[0].strip()
+            people.append(person_name(part))
+            continue
+        words = part.split()
+        if len(words) == 1 and family:
+            words = words + [family]
+        else:
+            words, ok = namelists.order(words, habit)
+            sure = sure and ok
+            if len(words) > 1:
+                family = family or words[-1]
+        people.append(tidy(" ".join(words)))
+    return people, sure
+
+
+def trust_parts(name, habit=None):
     """The trust and the trustees an owner line names, e.g. DOE,JOHN A CO TR J AND M DOE TRUST ->
     trust J and M Doe Trust, trustees [John A Doe], co-trustee."""
     text = " ".join(str(name or "").upper().split())
@@ -176,7 +204,7 @@ def trust_parts(name):
             who = before
     elif TRUST_WORD.search(text):
         trust = text
-    trustees = [person_name(x) for x in re.split(r"\s*&\s*|\s+AND\s+(?=\S+,)", who) if x.strip(" ,")]
+    trustees = names_in([x for x in re.split(r"\s*&\s*|\s+AND\s+(?=\S+,)", who) if x.strip(" ,")], habit)[0]
     return {"trust": brief.title_case(trust) if trust else None, "trustees": trustees, "co": co}
 
 
@@ -191,15 +219,96 @@ def owner_texts(lines):
     return [m.group(2) for line in lines or [] for m in [OWNER_LABELS.match(str(line))] if m]
 
 
-def merged_trust(texts):
+def merged_trust(texts, habit=None):
     """The trust and every trustee named across the owner lines (a trustee is often on the second line)."""
     trust, trustees, co = None, [], False
     for text in texts:
-        t = trust_parts(str(text).upper())
+        t = trust_parts(str(text).upper(), habit)
         trust = trust or t["trust"]
         trustees += [x for x in t["trustees"] if x not in trustees]
         co = co or t["co"]
     return {"trust": trust, "trustees": trustees, "co": co}
+
+
+NAME_FILLER = {"THE", "OF", "DTD", "DATED", "UA", "UAD", "UTD", "AGREEMENT", "DECLARATION", "SEPARATE",
+               "TRUST", "TRUSTS"} | (kinds.PERSON_TRUST_CUES - {"FAMILY"})
+NOT_A_NAME = (kinds.COMPANY_WORDS | kinds.NONPROFIT_WORDS | kinds.TRUST_ORG_WORDS
+              | {"FAMILY", "ESTATE", "CHARITABLE", "BLIND", "EDUCATION", "CHILDREN", "CHILDRENS", "GRANDCHILDREN"})
+
+
+def name_in_trust(trust):
+    """The person a trust seems to be named after, e.g. Doe Jane Revocable Living Trust -> Jane Doe. Only when
+    what is left after the trust words is a plain person's name with a common first name in it; a family name
+    alone, or any business or place word, gives nothing. The name lists decide what reads as a person."""
+    text = re.sub(r"\bU/A\b|\bSEPARATE PROPERTY\b", " ", str(trust or "").upper())
+    words = [w for w in re.sub(r"[^A-Z& ]", " ", text).replace("&", " AND ").split()
+             if w not in NAME_FILLER]
+    if not words or words[0] == "AND" or words[-1] == "AND" or any(a == b == "AND" for a, b in zip(words, words[1:])):
+        return None
+    if set(words) & NOT_A_NAME:
+        return None
+    groups, cur = [], []
+    for w in words + ["AND"]:
+        if w == "AND":
+            groups.append(cur)
+            cur = []
+        else:
+            cur.append(w)
+    multi = [g for g in groups if len(g) > 1]
+    if len(groups) == 1 or len(multi) == len(groups):
+        # each group a full name; a trust's name has no habit of its own, so the name lists alone decide
+        if not all(namelists.looks_like_person(g) for g in groups):
+            return None
+        words = [x for i, g in enumerate(groups) for x in (["AND"] if i else []) + namelists.order(g, 0.5)[0]]
+    elif len(multi) == 1:
+        # JOHN AND MARY DOE, DOE JOHN AND MARY: the lone first names share the one family name
+        lead = namelists.order(multi[0], 0.5)[0]
+        family, firsts = lead[-1], [lead[:-1] if g is multi[0] else g for g in groups]
+        if not all(namelists.looks_like_person(f + [family]) for f in firsts):
+            return None
+        words = [x for i, f in enumerate(firsts) for x in (["AND"] if i else []) + f] + [family]
+    else:
+        return None
+    name = " ".join(w if w == "AND" else (w if len(w) == 1 else w.title()) for w in words)
+    return name.replace(" AND ", " and ")
+
+
+def guess_line(guess):
+    many = " and " in guess
+    return (f"Maybe the owner{'s' if many else ''}, a guess from the trust's name: {guess}. A trust is often named "
+            f"after the person who set it up, but the name alone does not prove who owns it or who it is for.")
+
+
+def people_named(text, habit=None):
+    """The people a plain owner line names, e.g. HINDEMITH JESSE&DEBRA -> Jesse Hindemith, Debra Hindemith.
+    Gives [] for anything that is not plainly people. sure is False when the name order could not be told."""
+    text = " ".join(str(text or "").upper().split())
+    if not text or kinds.owner_kind(text) != "person" or TRUSTEE.search(text) or TRUST_WORD.search(text):
+        return [], True
+    if re.search(r"\b(ESTATE|ET ?AL|ET ?UX|ET ?VIR|C/O)\b|[0-9]", text):
+        return [], True
+    parts = [x.strip(" ,") for x in re.split(r"\s*&\s*|\s+AND\s+", text) if x.strip(" ,")]
+    people, sure = names_in(parts, habit)
+    if any(len(x.split()) < 2 for x in people):
+        return [], True
+    return people, sure
+
+
+def people_line(texts, habit=None):
+    people, sure = [], True
+    for text in texts:
+        found, ok = people_named(text, habit)
+        people += [x for x in found if x not in people]
+        sure = sure and ok
+    if not people:
+        return None
+    many = len(people) > 1
+    names = " and ".join([", ".join(people[:-1]), people[-1]]) if many else people[0]
+    line = f"Owner{'s' if many else ''} named in the record: {names}."
+    if not sure:
+        line += (" The record does not say which word is the first name. It is read family name first, as county "
+                 "files mostly write it.")
+    return line
 
 
 def trust_lines(t):
@@ -220,6 +329,10 @@ def trust_lines(t):
         lines.append(line)
     elif t["trust"]:
         lines.append(NO_TRUSTEE_LINE)
+    guess = name_in_trust(t["trust"])
+    named = {frozenset(x.upper().split()) for x in t["trustees"]}
+    if guess and frozenset(guess.upper().split()) not in named:
+        lines.append(guess_line(guess))
     if t["trust"]:
         lines.append("Who the trust is for is not public. A family trust's terms stay private.")
     return lines
@@ -228,7 +341,18 @@ def trust_lines(t):
 async def trust_section(o):
     """For a person or a family trust: what the owner line itself says, and where the tax bill goes.
     Nothing is looked up about the people; the tax bill gives a city and state, or one of the owner's own lots."""
-    lines = trust_lines(merged_trust(o.extra.get("owner_texts") or [o.name]))
+    texts = o.extra.get("owner_texts") or [o.name]
+    async with client() as c:
+        habit = await owner_land.name_habit(c, o.service)
+    t = merged_trust(texts, habit)
+    lines = trust_lines(t)
+    people = list(t["trustees"])
+    if not t["trust"] and not t["trustees"]:
+        lines = [x for x in [people_line(texts, habit)] if x] + lines
+        people = [p for text in texts for p in people_named(text, habit)[0]]
+    guess = name_in_trust(t["trust"])
+    if guess and any(guess in x for x in lines):
+        people.append(guess)
     tb = None
     try:
         h = await land_data(o)
@@ -238,7 +362,8 @@ async def trust_section(o):
     tb = {k: v for k, v in (tb or {}).items() if k != "point"} or None
     if not lines and not tb:
         lines = ["The record names a private owner and nothing more."]
-    return make_section("trust", lines, o.service["source"], "ok", tax_bill=tb)
+    return make_section("trust", lines, o.service["source"], "ok", tax_bill=tb,
+                        people=list(dict.fromkeys(people)))
 
 
 async def header(lat, lon):

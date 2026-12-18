@@ -7,7 +7,7 @@ registered agent and the current managers and officers by name and title. Addres
 
 import os
 
-from .owner_kind import name_key
+from .owner_kind import is_org, name_key, owner_kind
 from .owner_net import BUSY_LINE, Busy, Failed, client, fetch, get_json
 from .owner_registry import STATES
 from . import brief
@@ -70,6 +70,13 @@ def company_lines(c):
     return lines, registered
 
 
+def officer_people(c):
+    """The current officers who are people, as company_lines writes their names (for search links)."""
+    current = [o.get("officer") or {} for o in c.get("officers") or []]
+    current = [o for o in current if o.get("name") and not o.get("end_date")][:MAX_OFFICERS]
+    return [officer_name(o["name"]) for o in current if not is_org(owner_kind(str(o["name"]).upper()))]
+
+
 async def oc_lines(name, land, mail):
     """{lines, links, registered} for the registration section."""
     if not token():
@@ -106,4 +113,4 @@ async def oc_lines(name, land, mail):
     lines, registered = company_lines(hit)
     links = [{"label": "The OpenCorporates record", "url": hit["opencorporates_url"]}] \
         if str(hit.get("opencorporates_url") or "").startswith("https://") else []
-    return {"lines": lines, "links": links, "registered": registered}
+    return {"lines": lines, "links": links, "registered": registered, "people": officer_people(hit)}

@@ -260,7 +260,8 @@ async function readGround(lat, lon) {
   } catch (err) {
     if (err.name === "AbortError") return;
     statusEl.className = "status failed";
-    statusEl.textContent = "The brief did not come back.";
+    statusEl.textContent = "The brief did not come back. ";
+    statusEl.appendChild(retryButton(() => readGround(lat, lon)));
   }
 }
 
@@ -322,6 +323,37 @@ function leaveOwner() {
   clearHoldings();
 }
 
+// A person's name opens a Google search for it in a new tab. Nothing but the name goes to Google, and
+// noreferrer keeps the map point out of the request.
+// The tax bill's city and state go along when the section has them, to find the right person; never a street.
+function nameLink(name, place) {
+  const a = el("a", "name-search", name);
+  a.href = "https://www.google.com/search?q=" + encodeURIComponent(`"${name}"` + (place ? " " + place : ""));
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.referrerPolicy = "no-referrer";
+  a.title = `Search Google for "${name}"${place ? " " + place : ""} in a new tab`;
+  return a;
+}
+
+function withNameLinks(p, names, place) {
+  const list = (names || []).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!list.length) return p;
+  const text = p.textContent;
+  const esc = list.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(${esc.join("|")})`));
+  if (parts.length === 1) return p;
+  p.replaceChildren(...parts.map((part, i) => (i % 2 ? nameLink(part, place) : document.createTextNode(part))));
+  return p;
+}
+
+function retryButton(onClick) {
+  const b = el("button", "retry", "Try again");
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  return b;
+}
+
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -347,12 +379,17 @@ function linkEl(link) {
   a.rel = "noopener noreferrer";
   if (link.copy) {
     // the state's search page cannot be filled in from a link: copy the name, so it only needs pasting
-    a.title = "Copies the owner's name, then opens the state's search. Paste it into the search box.";
+    const term = typeof link.copy === "string" ? link.copy : owner && owner.name;
+    a.title = `Copies "${term}", then opens the state's search. Paste it into the search box.`;
     a.addEventListener("click", () => {
-      const name = owner && owner.name;
-      if (name && navigator.clipboard) navigator.clipboard.writeText(name).catch(() => {});
-      const note = a.parentElement && a.parentElement.querySelector(".copied");
-      if (name && !note) a.after(el("span", "copied", " Name copied. Paste it into the search box."));
+      if (term && navigator.clipboard) navigator.clipboard.writeText(term).catch(() => {});
+      const old = a.parentElement && a.parentElement.querySelector(".copied");
+      if (old) old.remove();
+      if (term) {
+        a.after(el("span", "copied",
+          ` Copied "${term}". Paste it into the search box. The state may write the name a little differently, ` +
+          "so pick the result whose name matches and check its status and agent."));
+      }
     });
   }
   return a;
@@ -458,7 +495,8 @@ function taxBillLine(tb) {
 function renderOwnerSection(block, s) {
   block.className = "block " + s.status;
   block.replaceChildren(el("h2", null, s.title));
-  for (const line of s.lines || []) block.appendChild(el("p", null, line));
+  for (const line of s.lines || []) block.appendChild(withNameLinks(el("p", null, line), /^The trust: /.test(line) ? [] : s.people,
+    s.tax_bill && s.tax_bill.city ? [s.tax_bill.city, s.tax_bill.state].filter(Boolean).join(" ") : null));
   if (s.tax_bill) block.appendChild(taxBillLine(s.tax_bill));
   if (s.holdings && s.holdings.lots && s.holdings.lots.length) {
     const guess = ((s.holdings.shared_land || {}).lots || []).map((lot) => ({ ...lot, guess: true }));
@@ -526,15 +564,16 @@ async function openOwner(lat, lon, push) {
   ownerView.appendChild(bar);
   const status = el("p", "status", "Finding the owner of record at this point.");
   ownerView.appendChild(status);
-  let head;
+  let head, res;
   try {
-    const res = await fetch(`/api/owner?lat=${lat}&lon=${lon}`, { signal: controller.signal });
+    res = await fetch(`/api/owner?lat=${lat}&lon=${lon}`, { signal: controller.signal });
     head = await res.json();
     if (!res.ok) throw new Error(head.error || "status " + res.status);
   } catch (err) {
     if (err.name === "AbortError") return;
     status.className = "status failed";
-    status.textContent = err.message && !/^status/.test(err.message) ? err.message : "The owner page did not come back.";
+    status.textContent = (err.message && !/^status/.test(err.message) ? err.message : "The owner page did not come back.") + " ";
+    if (!res || res.status !== 404) status.appendChild(retryButton(() => openOwner(lat, lon, false)));
     return;
   }
   status.remove();
@@ -556,17 +595,23 @@ async function openOwner(lat, lon, push) {
     ownerView.appendChild(block);
     blocks[s.id] = block;
   }
-  await Promise.all(head.sections.map(async (s) => {
+  const load = async (s) => {
     try {
       const res = await fetch(`/api/owner/${s.id}?lat=${lat}&lon=${lon}`, { signal: controller.signal });
       if (!res.ok) throw new Error("status " + res.status);
       const data = await res.json();
       if (owner && owner.controller === controller) renderOwnerSection(blocks[s.id], data);
     } catch (err) {
-      if (err.name === "AbortError") return;
+      if (err.name === "AbortError" || !owner || owner.controller !== controller) return;
       renderOwnerSection(blocks[s.id], { title: s.title, status: "error", lines: ["This part of the page did not come back."] });
+      blocks[s.id].appendChild(retryButton(() => {
+        blocks[s.id].className = "block loading";
+        blocks[s.id].replaceChildren(el("h2", null, s.title), el("p", "status", "Asking the sources."));
+        load(s);
+      }));
     }
-  }));
+  };
+  await Promise.all(head.sections.map(load));
 }
 
 function backToBrief() {

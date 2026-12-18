@@ -17,11 +17,12 @@ def fresh():
 
 @pytest.mark.parametrize("name, trust, trustees, co", [
     ("DOE,JOHN A CO TR J AND M DOE TRUST", "J and M Doe Trust", ["John A Doe"], True),
-    ("DOE JOHN TR DOE FAMILY TRUST", "Doe Family Trust", ["Doe John"], False),
+    ("DOE JOHN TR DOE FAMILY TRUST", "Doe Family Trust", ["John Doe"], False),
     ("DOE,JOHN & DOE,MARY TRS DOE LIVING TRUST", "Doe Living Trust", ["John Doe", "Mary Doe"], False),
     ("DOE JANE REVOCABLE LIVING TRUST", "Doe Jane Revocable Living Trust", [], False),
-    ("DOE FAMILY TRUST DOE JOHN TTEE", "Doe Family Trust", ["Doe John"], False),
-    ("DOE JOHN & MARY TRUSTEES", None, ["Doe John", "Mary"], False),
+    ("DOE FAMILY TRUST DOE JOHN TTEE", "Doe Family Trust", ["John Doe"], False),
+    ("DOE JOHN & MARY TRUSTEES", None, ["John Doe", "Mary Doe"], False),
+    ("JURY DOYLE A TR &", None, ["Doyle A Jury"], False),
 ])
 def test_the_owner_line_gives_the_trust_and_its_trustees(name, trust, trustees, co):
     t = owner.trust_parts(name)
@@ -78,7 +79,10 @@ def test_a_person_page_starts_with_who_is_behind_it(monkeypatch):
     async def land(_):
         return {"searchable": True, "lots": [], "tax_bill": {"city": "Example City", "state": "MT", "lot": None},
                 "mail_state": "MT", "mail_address": None}
+    async def habit(c, s):
+        return None
     monkeypatch.setattr(owner, "land_data", land)
+    monkeypatch.setattr(owner_land, "name_habit", habit)
     s = asyncio.run(owner.trust_section(o))
     assert s["title"] == "Who is behind it"
     assert s["lines"][0] == "The trust: J and M Doe Trust."
@@ -123,3 +127,99 @@ def test_a_trustee_on_the_second_owner_line_is_found():
 def test_owner_lines_are_read_from_the_brief():
     lines = ["Owner of record: Doe Family Trust.", "Second owner: Doe,john a Tr.", "Site address: 1 EXAMPLE WAY."]
     assert owner.owner_texts(lines) == ["Doe Family Trust", "Doe,john a Tr"]
+
+
+@pytest.mark.parametrize("trust, guess", [
+    ("Doe Jane Revocable Living Trust", "Jane Doe"),
+    ("The Michael A Smith Living Trust Dtd 3/4/1999", "Michael A Smith"),
+    ("John and Mary Doe Trust", "John and Mary Doe"),
+    ("Doe John & Mary Trust", "John and Mary Doe"),
+    ("Quorra T Vantblad Trust", "Quorra T Vantblad"),
+    ("Alvin Oscar Revocable Trust 09-25-24", "Alvin Oscar"),
+    ("Pearl Harbor Trust", None),
+    ("Sunset Ridge Trust", None),
+    ("Jury Doyle A Revocable Trust", "Doyle A Jury"),
+    ("J and M Doe Trust", None),
+    ("Doe Family Trust", None),
+    ("Sunrise Meadows Trust", None),
+    ("Mary Land Trust", None),
+    ("John Doe Investments Trust", None),
+    (None, None),
+])
+def test_a_trust_named_after_a_person_gives_a_guess(trust, guess):
+    assert owner.name_in_trust(trust) == guess
+
+
+def test_the_guess_is_only_a_name_and_says_it_is_a_guess():
+    lines = owner.trust_lines(owner.trust_parts("DOE JANE REVOCABLE LIVING TRUST"))
+    line = [x for x in lines if "Jane Doe" in x][0]
+    assert line.startswith("Maybe the owner, a guess") and "does not prove" in line
+    assert lines.index(owner.NO_TRUSTEE_LINE) < lines.index(line)
+
+
+def test_no_guess_when_the_trustee_named_is_the_same_person():
+    lines = owner.trust_lines(owner.trust_parts("DOE,JANE TR JANE DOE TRUST"))
+    assert not any("guess" in x for x in lines)
+
+
+@pytest.mark.parametrize("name, line", [
+    ("HINDEMITH JESSE&DEBRA", "Owners named in the record: Jesse Hindemith and Debra Hindemith."),
+    ("DOE,JOHN A & MARY", "Owners named in the record: John A Doe and Mary Doe."),
+    ("DOE JOHN & SMITH MARY", "Owners named in the record: John Doe and Mary Smith."),
+    ("JOHN DOE", "Owner named in the record: John Doe."),
+    ("ESTATE OF JOHN DOE", None),
+    ("ACME LLC", None),
+])
+def test_a_plain_owner_line_gives_the_people_it_names(name, line):
+    assert owner.people_line([name]) == line
+
+
+def test_an_unknown_name_order_is_said():
+    line = owner.people_line(["QUORRA VANTBLAD"])
+    assert "Vantblad Quorra" in line and "family name first" in line
+
+
+def test_short_city_words_in_mail_files_are_spelled_out():
+    assert owner_land.city_only("RCHO SANTA FE CA 92067") == "Rancho Santa Fe"
+    assert owner_land.city_only("COLORADO SPGS") == "Colorado Springs"
+
+
+@pytest.mark.parametrize("raw, name", [
+    ("JURY DOYLE A", "Doyle A Jury"),
+    ("JOHN A DOE", "John A Doe"),
+    ("DOE JOHN ALAN", "John Alan Doe"),
+    ("JOHN ALAN DOE", "John Alan Doe"),
+    ("DOE,JOHN A", "John A Doe"),
+])
+def test_names_come_out_first_name_first(raw, name):
+    assert owner.person_name(raw) == name
+
+
+def test_a_file_that_writes_first_names_first_keeps_unclear_names_as_written():
+    # QUORRA VANTBLAD is on neither name list: the file's habit decides
+    assert owner.person_name("QUORRA VANTBLAD", habit=0.1) == "Quorra Vantblad"
+    assert owner.person_name("QUORRA VANTBLAD", habit=0.9) == "Vantblad Quorra"
+    # a clear name is read the same whatever the habit
+    assert owner.person_name("HINDEMITH JESSE", habit=0.1) == "Jesse Hindemith"
+
+
+@pytest.mark.parametrize("raw, vote", [
+    ("DOE,JOHN A", 1), ("JURY DOYLE A", 1), ("JOHN A DOE", -1), ("HINDEMITH JESSE", 1), ("JESSE HINDEMITH", -1),
+    ("DOE JOHN TR DOE TRUST", 0), ("ACME LLC", 0), ("ALVIN OSCAR", 0),
+])
+def test_owner_lines_vote_on_the_files_name_order(raw, vote):
+    assert owner_land.habit_evidence(raw) == vote
+
+
+def test_the_habit_needs_enough_clear_lines(monkeypatch):
+    async def few(c, s, params):
+        return {"features": [{"attributes": {"OWNER": "JURY DOYLE A"}}] * 5}
+
+    async def many(c, s, params):
+        rows = ["JURY DOYLE A"] * 30 + ["JOHN A DOE"] * 10 + ["ACME LLC"] * 50
+        return {"features": [{"attributes": {"OWNER": r}} for r in rows]}
+    s = {"id": "x", "owner_field": "OWNER", "url": "https://example.test/0"}
+    monkeypatch.setattr(owner_land, "ask", few)
+    assert asyncio.run(owner_land.name_habit(None, s)) is None
+    monkeypatch.setattr(owner_land, "ask", many)
+    assert asyncio.run(owner_land.name_habit(None, s)) == 31 / 42

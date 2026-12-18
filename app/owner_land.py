@@ -401,8 +401,14 @@ def same_street(mail, site):
     return len(a) >= 2 and len(b) >= 2 and a[0].isdigit() and a[:2] == b[:2]
 
 
+# Short forms county mail files use in city names (RCHO SANTA FE is Rancho Santa Fe).
+CITY_WORDS = {"RCHO": "RANCHO", "SPGS": "SPRINGS", "HTS": "HEIGHTS", "BCH": "BEACH", "VLY": "VALLEY",
+              "MTN": "MOUNTAIN", "JCT": "JUNCTION"}
+
+
 def city_only(city):
     c = re.sub(r"[\s,]+[A-Z]{2}(\s+\d{5}(-?\d{4})?)?$", "", str(city or "").upper().strip())
+    c = " ".join(CITY_WORDS.get(w, w) for w in c.split())
     return brief.title_case(c) if c else None
 
 
@@ -722,3 +728,45 @@ def land_lines(h, file_name):
     lines.append(f"Only the {file_name} file is searched, by the owner's name exactly as it writes it. "
                  "Street addresses are left out.")
     return lines
+
+
+HABIT_SAMPLE = 1000
+MIN_EVIDENCE = 20
+
+
+def habit_evidence(raw):
+    """+1 when an owner line clearly writes the family name first, -1 when it clearly writes the first name
+    first, 0 when it does not say. DOE,JOHN A and JURY DOYLE A are family-name first; JOHN A DOE is not; a two
+    word name counts when the name lists make the order plain (HINDEMITH JESSE)."""
+    from . import names
+    from .owner_kind import owner_kind
+    text = " ".join(str(raw or "").upper().split())
+    if not text or owner_kind(text) != "person" or re.search(r"\b(TR|TRS|TRUST|TTEE|ESTATE|ET|AL|C/O)\b|[0-9&]",
+                                                               text):
+        return 0
+    if "," in text:
+        return 1
+    words = text.split()
+    if len(words) == 3 and len(words[2]) == 1 and len(words[0]) > 1 and len(words[1]) > 1:
+        return 1
+    if len(words) == 3 and len(words[1]) == 1 and len(words[0]) > 1 and len(words[2]) > 1:
+        return -1
+    if len(words) == 2 and all(w.isalpha() and len(w) > 1 for w in words):
+        lean = names.firstness(words[1]) - names.firstness(words[0])
+        return 1 if lean > 3 else -1 if lean < -3 else 0
+    return 0
+
+
+async def name_habit(c, s):
+    """How often this file writes a person's family name first, from a sample of its owner lines (0 to 1), or
+    None when the sample says too little. Asked once per file and cached."""
+    try:
+        data = await ask(c, s, {"where": "1=1", "outFields": s["owner_field"], "returnGeometry": "false",
+                                "resultRecordCount": HABIT_SAMPLE})
+    except (Busy, Failed):
+        return None
+    votes = [habit_evidence((ft.get("attributes") or {}).get(s["owner_field"])) for ft in data.get("features") or []]
+    family, first = votes.count(1), votes.count(-1)
+    if family + first < MIN_EVIDENCE:
+        return None
+    return (family + 1) / (family + first + 2)

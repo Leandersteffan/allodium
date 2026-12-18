@@ -161,7 +161,7 @@ section.block.busy h2::after { content: " (busy)"; color: #8a5a1c; font-size: 0.
 section.block.loading .status { margin: 0; }
 
 .back-bar { margin: 0 0 12px; }
-.back, .owner-link {
+.back, .owner-link, .retry {
   padding: 0;
   font: inherit;
   font-weight: 600;
@@ -171,9 +171,11 @@ section.block.loading .status { margin: 0; }
   cursor: pointer;
   text-align: left;
 }
-.back:hover, .owner-link:hover { text-decoration: underline; }
+.back:hover, .owner-link:hover, .retry:hover { text-decoration: underline; }
+.name-search { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.name-search:hover { color: var(--pine); }
 .owner-name-link { font: inherit; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
-.back:focus-visible, .owner-link:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+.back:focus-visible, .owner-link:focus-visible, .retry:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
 
 .owner-name {
   margin: 0;

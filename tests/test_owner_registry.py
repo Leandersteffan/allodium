@@ -172,3 +172,22 @@ def test_without_an_opencorporates_hit_the_search_links_stay(monkeypatch):
     s, _ = section_for(monkeypatch, name="EXAMPLE TIMBER HOLDINGS LLC", **empty, **{"api.gleif.org": {"data": []}})
     assert owner_oc.NO_KEY_LINE in s["lines"] and s["status"] == "empty"
     assert [x["url"] for x in s["links"]][:1] == [owner_registry.STATE_SEARCH["MT"]]
+
+
+@pytest.mark.parametrize("name, term", [
+    ("R S F SUNNYDALE LLC", "RSF SUNNYDALE"),
+    ("YP EIGHT LLC", "YP EIGHT"),
+    ("THE NATURE CONSERVANCY", "NATURE CONSERVANCY"),
+    ("WEYERHAEUSER NR COMPANY", "WEYERHAEUSER NR"),
+    ("A.B.C. HOLDINGS, L.L.C.", "ABC HOLDINGS"),
+    ("SMITH & JONES PROPERTIES LP", "SMITH & JONES PROPERTIES"),
+    ("1035 LAKESIDE LLC", "1035 LAKESIDE"),
+    ("LLC", "LLC"),
+])
+def test_the_copied_search_term_is_what_state_searches_find(name, term):
+    assert owner_registry.search_term(name) == term
+
+
+def test_search_links_carry_the_term_to_copy():
+    links = owner_registry.search_links("CA", "NV", "R S F SUNNYDALE LLC")
+    assert [x["copy"] for x in links] == ["RSF SUNNYDALE", "RSF SUNNYDALE"]

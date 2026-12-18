@@ -92,3 +92,10 @@ def test_a_refused_key_or_a_used_up_quota_says_so(monkeypatch):
     owner_net.reset()
     out, _ = run(monkeypatch, [("api.opencorporates.com", Reply({}, 429))])
     assert out["lines"] == ["OpenCorporates: " + owner_net.BUSY_LINE]
+
+
+def test_only_current_officers_who_are_people_get_a_search_link():
+    c = {"officers": [{"officer": {"name": "JANE Q DOE", "position": "manager"}},
+                      {"officer": {"name": "ACME HOLDINGS LLC", "position": "member"}},
+                      {"officer": {"name": "OLD PARTNER", "end_date": "2020-01-01"}}]}
+    assert owner_oc.officer_people(c) == ["Jane Q Doe"]

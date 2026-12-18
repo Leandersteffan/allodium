@@ -102,16 +102,44 @@ def land_state(service):
     return by_name.get(service.get("name"))
 
 
-def search_links(land, mail):
-    """The business-search pages of the land's state and the mailing state, land first, each once. copy marks a link
-    whose click copies the owner's name first, so it can be pasted into the state's search box."""
+FORM_TAIL = {"LLC", "INC", "CORP", "CO", "LP", "LLP", "LLLP", "PLLC", "LTD", "COMPANY", "CORPORATION",
+             "INCORPORATED", "LIMITED"}
+
+
+def search_term(name):
+    """The owner's name as a state's search box finds it: letters the county spaced out are joined
+    (R S F SUNNYDALE LLC -> RSF SUNNYDALE), punctuation, a leading THE and the company form at the end are dropped,
+    because registries write those differently (RSF SUNNYDALE, LLC)."""
+    text = re.sub(r"\bL\.?\s?L\.?\s?C\.?(?=\s|$)", "LLC", str(name or "").upper())
+    text = re.sub(r"(?<=\b[A-Z])\.(?=[A-Z]\b|\s|$)", " ", text)
+    words = re.sub(r"[^A-Z0-9& ]", " ", text).split()
+    joined, run = [], False
+    for w in words:
+        single = len(w) == 1 and w.isalpha()
+        if single and run:
+            joined[-1] += w          # R S F -> RSF
+        else:
+            joined.append(w)
+        run = single
+    out = joined
+    if out and out[0] == "THE" and len(out) > 1:
+        out = out[1:]
+    while len(out) > 1 and out[-1] in FORM_TAIL:
+        out = out[:-1]
+    return " ".join(out) or str(name or "").strip()
+
+
+def search_links(land, mail, name=None):
+    """The business-search pages of the land's state and the mailing state, land first, each once. copy is the
+    search term a click copies, so it can be pasted into the state's search box."""
+    copy = search_term(name) if name else True
     links = []
     if land in STATE_SEARCH:
         links.append({"label": f"Look it up in {STATES[land]} (the land is in {STATES[land]})",
-                      "url": STATE_SEARCH[land], "copy": True})
+                      "url": STATE_SEARCH[land], "copy": copy})
     if mail and mail != land and mail in STATE_SEARCH:
         links.append({"label": f"Look it up in {STATES[mail]} (the tax bill goes to {STATES[mail]})",
-                      "url": STATE_SEARCH[mail], "copy": True})
+                      "url": STATE_SEARCH[mail], "copy": copy})
     return links
 
 
@@ -580,7 +608,7 @@ async def registration_section(o):
                               "url": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={w['cik']}"}
             links.append({"label": "Wikidata", "url": f"https://www.wikidata.org/wiki/{w['qid']}"})
             sources.append("Wikidata")
-    oc_hit = False
+    oc_hit, people = False, []
     if not m:
         from . import owner_oc
         oc = await owner_oc.oc_lines(o.name, land_state(o.service), mail_state)
@@ -590,15 +618,16 @@ async def registration_section(o):
             links = oc["links"] + links
             sources.append("OpenCorporates (Open Database Licence)")
             registered = registered or oc["registered"]
+            people = oc.get("people") or []
         elif not g:
             lines += oc["lines"]
     if not m and not g and not oc_hit:
         lines.insert(0, "No open registry connected here has a record under this exact name.")
-        links += search_links(land_state(o.service), mail_state)
+        links += search_links(land_state(o.service), mail_state, o.name)
         lines.append("Most states publish their registry only through a search page, not as open data.")
     status = "ok" if (m or (g and g["strong"]) or oc_hit) else "empty"
     out = make_section("registration", lines, "; ".join(dict.fromkeys(sources)) or "Open state registries; GLEIF",
-                       status, links=links, possible=possible, ids=ids)
+                       status, links=links, possible=possible, ids=ids, people=people)
     if registered:
         out["registered"] = registered
     return out

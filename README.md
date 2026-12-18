@@ -163,6 +163,8 @@ The code is released under the MIT license. See `LICENSE`. The license does not 
 
 ## Sources
 
+- Name lists for reading a person's name (which word is the first name, and whether a trust is named after a person), US Census Bureau, public domain, built into app/data/names.tsv by scripts/build_names.py and never asked at run time: 1990 first names https://www2.census.gov/topics/genealogy/1990surnames/ and 2010 family names https://www2.census.gov/topics/genealogy/2010surnames/names.zip
+
 - Montana cadastral parcels: https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1/query
 - California statewide parcels: https://bz1uwWPKUInZBK94.svcs5.arcgis.com/bz1uwWPKUInZBK94/arcgis/rest/services/CA_Statewide_Parcels_Public_view/FeatureServer/0
 - Idaho public parcels: https://services1.arcgis.com/CNPdEkvnGl65jCX8/arcgis/rest/services/Public_Idaho_Parcels_/FeatureServer/7
