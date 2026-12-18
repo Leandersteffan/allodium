@@ -152,9 +152,10 @@ def title_case(name):
     return " ".join(words)
 
 
-def point_params(lat, lon, out_fields, wkid=4326):
+def point_params(lat, lon, out_fields, wkid=4326, shape=False):
+    """shape=True also asks for the feature's outline in longitude and latitude, thinned to about a meter."""
     geometry = {"x": lon, "y": lat, "spatialReference": {"wkid": wkid}}
-    return {
+    params = {
         "f": "json",
         "geometry": json.dumps(geometry),
         "geometryType": "esriGeometryPoint",
@@ -163,6 +164,70 @@ def point_params(lat, lon, out_fields, wkid=4326):
         "returnGeometry": "false",
         "outFields": out_fields,
     }
+    if shape:
+        params.update(SHAPE_PARAMS)
+    return params
+
+
+# The outline asked of a parcel file: longitude and latitude, six decimals, thinned to about a meter.
+SHAPE_PARAMS = {"returnGeometry": "true", "outSR": 4326, "geometryPrecision": 6, "maxAllowableOffset": 0.00001}
+SHAPE_MAX_POINTS = 20000
+SHAPE_MAX_KM = 60.0
+
+
+def ring_area(ring):
+    """Signed shoelace area in degrees. Esri draws outer rings clockwise, so they come out negative."""
+    return sum(ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1] for i in range(len(ring))) / 2.0
+
+
+def clean_ring(ring):
+    pts = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in ring if isinstance(p, (list, tuple)) and len(p) >= 2]
+    if len(pts) < 3:
+        return None
+    if pts[0] != pts[-1]:
+        pts.append(pts[0])
+    return pts if len(pts) >= 4 else None
+
+
+def parcel_shape(geom, lat=None, lon=None):
+    """A GeoJSON MultiPolygon for the map, from Esri rings or from GeoJSON (Socrata).
+    None when there is no outline, when it is too large to send, or when its coordinates are not
+    longitude and latitude near the click (a server that ignored outSR)."""
+    if not isinstance(geom, dict):
+        return None
+    try:
+        if geom.get("rings"):
+            outers, holes = [], []
+            for ring in geom["rings"]:
+                r = clean_ring(ring)
+                if r:
+                    (holes if ring_area(r) > 0 else outers).append(r)
+            if not outers:
+                outers, holes = holes, []
+            polys = [[o] for o in outers]
+            for h in holes:
+                home = next((p for p in polys if ring_contains(p[0], h[0][0], h[0][1])), None)
+                if home:
+                    home.append(h)
+        elif geom.get("type") == "Polygon":
+            polys = [[clean_ring(r) for r in geom.get("coordinates") or []]]
+        elif geom.get("type") == "MultiPolygon":
+            polys = [[clean_ring(r) for r in poly] for poly in geom.get("coordinates") or []]
+        else:
+            return None
+    except (TypeError, ValueError, IndexError):
+        return None
+    polys = [p for p in polys if p and all(p)]
+    points = [pt for p in polys for r in p for pt in r]
+    if not points or len(points) > SHAPE_MAX_POINTS:
+        return None
+    if any(not (-180 <= x <= 180 and -90 <= y <= 90) for x, y in points):
+        return None
+    if lat is not None and lon is not None:
+        near = min(haversine_m(lat, lon, y, x) for x, y in points)
+        if near > SHAPE_MAX_KM * 1000:
+            return None
+    return {"type": "MultiPolygon", "coordinates": polys}
 
 
 def element_point(el):
@@ -2563,14 +2628,16 @@ async def identify_parcel(client, s, lat, lon):
     d = 0.0005
     r = await client.get(base + "/identify", params={
         "f": "json", "geometry": json.dumps({"x": lon, "y": lat}), "geometryType": "esriGeometryPoint",
-        "sr": 4326, "layers": f"all:{layer}", "tolerance": 0, "returnGeometry": "false",
+        "sr": 4326, "layers": f"all:{layer}", "tolerance": 0, "returnGeometry": "true",
+        "maxAllowableOffset": SHAPE_PARAMS["maxAllowableOffset"], "geometryPrecision": 6,
         "mapExtent": f"{lon - d},{lat - d},{lon + d},{lat + d}", "imageDisplay": "400,400,96",
     }, timeout=50)
     r.raise_for_status()
     data = r.json()
     if data.get("error"):
         raise ValueError("service error")
-    return [{"attributes": {k: (None if v in ("Null", "") else v) for k, v in (x.get("attributes") or {}).items()}}
+    return [{"attributes": {k: (None if v in ("Null", "") else v) for k, v in (x.get("attributes") or {}).items()},
+             "geometry": x.get("geometry")}
             for x in data.get("results") or []]
 
 
@@ -2640,8 +2707,7 @@ def envelope_params(lat, lon, s, half_m=ENVELOPE_M):
         "inSR": 4326,
         "outSR": 4326,
         "spatialRel": "esriSpatialRelIntersects",
-        "returnGeometry": "true",
-        "geometryPrecision": 6,
+        **SHAPE_PARAMS,
         "outFields": s["fields"],
     }
     if s["limit"]:
@@ -2670,7 +2736,7 @@ async def envelope_parcel(client, s, lat, lon, strict=False):
     feature, meters = pick_feature(data.get("features") or [], lat, lon)
     if feature is None:
         return []
-    hit = {"attributes": feature.get("attributes") or {}}
+    hit = {"attributes": feature.get("attributes") or {}, "geometry": feature.get("geometry")}
     if meters is not None:
         hit["nearest_m"] = meters
     return [hit]
@@ -2678,13 +2744,13 @@ async def envelope_parcel(client, s, lat, lon, strict=False):
 
 async def socrata_parcel(client, s, lat, lon):
     r = await client.get(s["url"], params={
-        "$where": f"intersects(the_geom, 'POINT ({lon} {lat})')", "$select": s["fields"], "$limit": 1,
+        "$where": f"intersects(the_geom, 'POINT ({lon} {lat})')", "$select": s["fields"] + ",the_geom", "$limit": 1,
     }, timeout=30)
     r.raise_for_status()
     rows = r.json()
     if not isinstance(rows, list):
         raise ValueError("service error")
-    return [{"attributes": row} for row in rows]
+    return [{"attributes": row, "geometry": row.pop("the_geom", None)} for row in rows if isinstance(row, dict)]
 
 
 async def point_parcel(client, s, lat, lon):
@@ -2701,11 +2767,11 @@ async def point_parcel(client, s, lat, lon):
             }, timeout=20)
             pr.raise_for_status()
             pt = pr.json()["geometries"][0]
-            params = point_params(pt["y"], pt["x"], s["fields"], s["wkid"])
+            params = point_params(pt["y"], pt["x"], s["fields"], s["wkid"], shape=True)
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
             params = None
     if params is None:
-        params = point_params(lat, lon, s["fields"])
+        params = point_params(lat, lon, s["fields"], shape=True)
     if s["limit"]:
         params["resultRecordCount"] = 1
     if s.get("where"):
@@ -2725,7 +2791,7 @@ async def point_parcel(client, s, lat, lon):
             }, timeout=20)
             pr.raise_for_status()
             pt = pr.json()["geometries"][0]
-            params = point_params(pt["y"], pt["x"], s["fields"], wkid)
+            params = point_params(pt["y"], pt["x"], s["fields"], wkid, shape=True)
             if s["limit"]:
                 params["resultRecordCount"] = 1
             if s.get("where"):
@@ -2791,7 +2857,7 @@ async def try_service(client, s, lat, lon):
     return ("hit", features) if features else ("miss", None)
 
 
-def hit_section(s, feature):
+def hit_section(s, feature, lat=None, lon=None):
     lines, info = s["build"](feature.get("attributes") or {})
     lines = list(lines)
     info = {"raw_owner": "", **info}
@@ -2800,6 +2866,9 @@ def hit_section(s, feature):
     if meters is not None:
         lines.insert(0, f"No parcel in this file holds the exact point. This is the nearest one, {near_dist(meters)} away.")
         info["nearest_m"] = meters
+    shape = parcel_shape(feature.get("geometry"), lat, lon)
+    if shape:
+        info["shape"] = shape
     if info.get("owner") and s["roll"]:
         lines.append("The tax roll can lag a sale. It shows who was assessed, not a title search.")
     if s["note"]:
@@ -2847,7 +2916,7 @@ async def holding(client, lat, lon):
                 elif status == "hit":
                     f = features[0]
                     if f.get("nearest_m") is None:
-                        return hit_section(s, f)
+                        return hit_section(s, f, lat, lon)
                     if nearest is None or f["nearest_m"] < nearest[1]["nearest_m"] or (
                             f["nearest_m"] == nearest[1]["nearest_m"] and nearest[0] in tier
                             and tier.index(s) < tier.index(nearest[0])):
@@ -2856,7 +2925,7 @@ async def holding(client, lat, lon):
             for task in tasks:
                 task.cancel()
     if nearest:
-        return hit_section(*nearest)
+        return hit_section(*nearest, lat, lon)
     bc = next((s for s in matched if s["name"] in (
         "British Columbia", "Saskatchewan", "Prince Edward Island", "Nova Scotia", "New Brunswick")), None)
     if not bc and lat >= 49.02 and -141.0 < lon <= -96.5 and not in_alaska(lat, lon):
@@ -3551,9 +3620,13 @@ async def build_brief(lat, lon):
     hold_sec, hold_info = hold if isinstance(hold, tuple) else (hold, None)
     land_sec, land_info = ld if isinstance(ld, tuple) else (ld, None)
     ind_sec, ind_info = ind if isinstance(ind, tuple) else (ind, None)
-    return {
+    shape = hold_info.pop("shape", None) if hold_info else None
+    out = {
         "lat": lat,
         "lon": lon,
         "headline": make_headline(hold_info, land_info, bool(matching_services(lat, lon)), ind_info),
         "sections": [hold_sec, land_sec, ind_sec, cov, fld, sol, win, wat, grd, acc],
     }
+    if shape:
+        out["parcel"] = {"shape": shape, "nearest": hold_info.get("nearest_m") is not None}
+    return out

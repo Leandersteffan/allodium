@@ -28,6 +28,7 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top
 map.on("style.load", () => {
   if (map.setProjection) map.setProjection({ type: "globe" });
   addBorders();
+  addParcelLayers();
 });
 
 const NE = "https://d2ad6b4ur7yvpq.cloudfront.net/naturalearth-3.3.0/";
@@ -73,6 +74,62 @@ function addBorders() {
     layout: round,
     paint: { "line-color": "#f3efe6", "line-width": 1.4 },
   });
+}
+
+const EMPTY = { type: "FeatureCollection", features: [] };
+const PARCEL_RED = "#e24b4a";
+
+function addParcelLayers() {
+  if (map.getSource("parcel")) return;
+  map.addSource("parcel", { type: "geojson", data: EMPTY });
+  map.addLayer({
+    id: "parcel-fill",
+    type: "fill",
+    source: "parcel",
+    paint: { "fill-color": PARCEL_RED, "fill-opacity": 0.12 },
+  });
+  const round = { "line-join": "round", "line-cap": "round" };
+  map.addLayer({
+    id: "parcel-halo",
+    type: "line",
+    source: "parcel",
+    layout: round,
+    paint: { "line-color": "#f3efe6", "line-width": 5, "line-opacity": 0.85 },
+  });
+  map.addLayer({
+    id: "parcel-line",
+    type: "line",
+    source: "parcel",
+    layout: round,
+    paint: { "line-color": PARCEL_RED, "line-width": 2.5 },
+  });
+}
+
+function shapeBounds(shape) {
+  const b = new maplibregl.LngLatBounds();
+  for (const poly of shape.coordinates) for (const ring of poly) for (const pt of ring) b.extend(pt);
+  return b;
+}
+
+function clearParcel() {
+  const src = map.getSource("parcel");
+  if (src) src.setData(EMPTY);
+}
+
+// The outline of the parcel the brief names. Dashed when the file only had a nearby parcel.
+// The map moves only when the outline runs past the edge of the view, and then it only zooms out.
+function showParcel(parcel) {
+  const src = map.getSource("parcel");
+  if (!src || !parcel || !parcel.shape) return;
+  // Dash lengths count in line widths, so the halo's are halved to line up with the red line's.
+  map.setPaintProperty("parcel-halo", "line-dasharray", parcel.nearest ? [1, 0.8] : undefined);
+  map.setPaintProperty("parcel-line", "line-dasharray", parcel.nearest ? [2, 1.6] : undefined);
+  src.setData({ type: "Feature", properties: {}, geometry: parcel.shape });
+  const bounds = shapeBounds(parcel.shape);
+  const view = map.getBounds();
+  if (view.contains(bounds.getSouthWest()) && view.contains(bounds.getNorthEast())) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  map.fitBounds(bounds, { padding: 60, maxZoom: map.getZoom(), duration: reduce ? 0 : 600 });
 }
 
 let marker = null;
@@ -126,12 +183,14 @@ async function readGround(lat, lon) {
   statusEl.hidden = false;
   headlineEl.textContent = "";
   sectionsEl.replaceChildren();
+  clearParcel();
   try {
     const res = await fetch(`/api/brief?lat=${lat}&lon=${lon}`, { signal: controller.signal });
     if (!res.ok) throw new Error("status " + res.status);
     const brief = await res.json();
     statusEl.hidden = true;
     render(brief);
+    showParcel(brief.parcel);
   } catch (err) {
     if (err.name === "AbortError") return;
     statusEl.className = "status failed";

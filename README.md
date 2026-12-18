@@ -17,6 +17,7 @@ The project started from a different idea: scan the world for hidden cabins. Tha
 - Click anywhere on the zoomable world map.
 - Search an address. This only moves the map. There is no search by a person's name.
 - Read the ten sections for the point you clicked.
+- See the parcel's outline on the map, in red, when the file draws one. It is dashed when the file only had a nearby parcel, and the map zooms out when the parcel is larger than the view.
 - Compare a town lot with a forest, or see which governments name an owner and which ones leave the name out.
 - Check a point before you trust a listing, a video, or a pin someone else dropped.
 
