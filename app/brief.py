@@ -364,6 +364,8 @@ def value_lines(rows, year=None):
 def day(v):
     """A plain date from epoch milliseconds, YYYYMMDD, YYMMDD, or M/D/YYYY, else None."""
     d = None
+    if isinstance(v, (int, float)) and 18000101 <= v <= 22001231 and v == int(v):
+        v = str(int(v))   # a YYYYMMDD number, not epoch milliseconds (those would all fall on 1 January 1970)
     if isinstance(v, (int, float)) and v > 0:
         d = datetime.fromtimestamp(v / 1000, timezone.utc).date()
     elif isinstance(v, str):
@@ -1873,6 +1875,42 @@ def build_san_diego(a):
                    "acres": acres}
 
 
+def santa_clara_builder(file_name):
+    """Santa Clara County assessor rows as a town keeps them (Los Altos Hills fire district, Los Gatos): the
+    assessee, the name the bill is in care of, the roll values and the latest transfer."""
+    def build(a):
+        raw = clean(a.get("ASSESSEE")) or ""
+        owner = tc(raw)
+        care = clean(a.get("IN_CARE_OF_NAME"))
+        parcel = clean(a.get("APN"))
+        acres = num(a.get("PARCEL_IN_ACRES"))
+        street = one_line(" ".join(str(clean(a.get(k)) or "") for k in
+                                   ("SITUS_HOUSE_NBR", "SITUS_STREET_DIR", "SITUS_STREET_NAM", "SITUS_STREET_TYP")))
+        addr = join_nonblank(street, tc(a.get("SITUS_CITY_NAME")))
+        lines = parcel_lines(owner, "Owner of record", None, None, None, "APN")
+        if care:
+            lines.append(f"In care of: {tc(care)}.")
+        if addr:
+            lines.append(f"Site address: {addr}.")
+        if acres:
+            lines.append(f"Parcel size: {acre_text(acres)} acres.")
+        if parcel:
+            lines.append(f"APN: {parcel}.")
+        lines += value_lines([("Assessed land value", a.get("LAND")),
+                              ("Assessed improvement value", a.get("IMPROVEMENT"))])
+        sold = day(a.get("LTST_TRANSFER_DT"))
+        if sold:
+            lines.append(f"Latest transfer on the roll: {sold}.")
+        return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Santa Clara",
+                       "acres": acres}
+    build.__name__ = "build_" + slug(file_name).replace("-", "_")
+    return build
+
+
+SANTA_CLARA_NOTE = ("This is the Santa Clara County assessor roll as {town} keeps it in its own public map layer. "
+                    "The county's own parcel file leaves the owner out, and this layer covers only {area}.")
+
+
 def build_san_bernardino(a):
     raw = clean(a.get("OWNER_NAME")) or ""
     owner, parcel, acres = tc(raw), clean(a.get("APN")), num(a.get("ACREAGE"))
@@ -2315,6 +2353,23 @@ SERVICES = [
                 "key": "PIN", "fields": "buyername,SaleDate,SalePrice", "prefix": "sale_",
                 "order": "SaleDate DESC"},
            ]),
+    county("Los Altos Hills fire district, Santa Clara County",
+           "https://services8.arcgis.com/i3jpfo53l6Z3lemr/arcgis/rest/services/ParcelsFS/FeatureServer/0",
+           (37.243, 37.445, -122.266, -122.052),
+           ("ASSESSEE,IN_CARE_OF_NAME,APN,SITUS_HOUSE_NBR,SITUS_STREET_DIR,SITUS_STREET_NAM,SITUS_STREET_TYP,"
+            "SITUS_CITY_NAME,PARCEL_IN_ACRES,LAND,IMPROVEMENT,LTST_TRANSFER_DT"),
+           "Los Altos Hills County Fire District parcels, with the Santa Clara County assessor roll",
+           santa_clara_builder("Los Altos Hills fire district"),
+           SANTA_CLARA_NOTE.format(town="the Los Altos Hills County Fire District",
+                                   area="the fire district: Los Altos Hills and the hills around it")),
+    county("Los Gatos area, Santa Clara County",
+           "https://services3.arcgis.com/JAU7IM34hqT9y9ew/arcgis/rest/services/Parcels/FeatureServer/0",
+           (37.155, 37.27, -122.026, -121.869),
+           ("ASSESSEE,IN_CARE_OF_NAME,APN,SITUS_HOUSE_NBR,SITUS_STREET_DIR,SITUS_STREET_NAM,SITUS_STREET_TYP,"
+            "SITUS_CITY_NAME,LAND,IMPROVEMENT"),
+           "Town of Los Gatos parcels, with the Santa Clara County assessor roll",
+           santa_clara_builder("Los Gatos area"),
+           SANTA_CLARA_NOTE.format(town="the Town of Los Gatos", area="Los Gatos and the land around it")),
     county("San Diego County", "https://gis-public.sandiegocounty.gov/arcgis/rest/services/PDS/PDS_Layers/MapServer/0",
            (32.529, 33.506, -117.612, -116.08),
            ("OWN_NAME1,OWN_NAME2,OWN_NAME3,APN,SITUS_ADDRESS,SITUS_PRE_DIR,SITUS_STREET,SITUS_SUFFIX,SITUS_POST_DIR,"
@@ -2602,6 +2657,10 @@ OWNER_FIELDS = {
     "Pend Oreille County": o("ownr_nm", "market", "sl_dt",
                              (("addr_line1", "addr_line2", "addr_line3"), "addr_city", "addr_state")),
     "Lincoln County, Washington": o("TitleOwner", None, None, ("Address1", "CityM", "StateM")),
+    "Los Altos Hills fire district, Santa Clara County": o(
+        "ASSESSEE", ("LAND", "IMPROVEMENT"), "LTST_TRANSFER_DT", ("MAILING_ADDRESS", "MAILCITY", "MAILSTATE")),
+    "Los Gatos area, Santa Clara County": o(
+        "ASSESSEE", ("LAND", "IMPROVEMENT"), None, ("MAILING_ADDRESS", "MAILCITY", "MAILSTATE")),
     "San Diego County": o("OWN_NAME1", "ASR_TOTAL", None, ("OWN_ADDR1", "OWN_ADDR2", None)),
     "San Bernardino County": o("OWNER_NAME", ("LAND_VALUE", "IMPR_VALUE"), None,
                                ("OWNER_ADDRESS", "OWNER_CTYSTZIP", None)),
