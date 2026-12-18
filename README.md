@@ -142,7 +142,11 @@ Copy `.env.example` to `.env` in the project folder. Git never uploads `.env`, s
 cp .env.example .env
 ```
 
-**Needed for the SEC lookups:** put your own email address after `ALLODIUM_SEC_CONTACT=`, for example `ALLODIUM_SEC_CONTACT=you@example.org`. The SEC asks every automated tool for a contact and refuses the ones without it. If you leave it blank, the owner page makes no SEC lookups and says so. The other settings in the file are optional. Restart the server after changing `.env`.
+**Needed for the SEC lookups:** put your own email address after `ALLODIUM_SEC_CONTACT=`, for example `ALLODIUM_SEC_CONTACT=you@example.org`. The SEC asks every automated tool for a contact and refuses the ones without it. If you leave it blank, the owner page makes no SEC lookups and says so. **Optional, for company registrations in every state:** `ALLODIUM_OPENCORPORATES_TOKEN=`. OpenCorporates gives free access to public-benefit projects on request: ask through the contact form on https://opencorporates.com/plug-in-our-data/ ("Get free at-scale access"). Its paid plans start at £2,250 a year; this project does not need one. With a key, the owner page shows where a company is registered, since when, its registered agent and its current managers and officers, for states whose own registry is only a search page, such as California and Montana. OpenCorporates' data is under the Open Database Licence: the page names it as the source, and anything you build from it has to be shared under the same licence.
+
+Where a state only has a search page, the owner page's "Look it up in …" link copies the owner's name before it opens the page, so it only needs pasting into the search box.
+
+The other settings in the file are optional. Restart the server after changing `.env`.
 
 ## Tests
 

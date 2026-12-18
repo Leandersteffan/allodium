@@ -192,7 +192,21 @@ function render(brief) {
     block.appendChild(h);
     for (const line of s.lines) {
       const p = document.createElement("p");
-      p.textContent = line;
+      const m = s.id === "holding" && brief.owner_page && /^(Owner of record|Taxpayer of record|Title owner|Deed holder of record|Grantee of record): (.+?)\.?$/.exec(line);
+      if (m) {
+        // the owner's name is the way into the owner page
+        p.appendChild(document.createTextNode(m[1] + ": "));
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "owner-link owner-name-link";
+        btn.textContent = m[2];
+        btn.title = "Open the owner page";
+        btn.addEventListener("click", () => openOwner(brief.lat, brief.lon, true));
+        p.appendChild(btn);
+        p.appendChild(document.createTextNode("."));
+      } else {
+        p.textContent = line;
+      }
       block.appendChild(p);
     }
     for (const link of s.links || []) {
@@ -331,6 +345,16 @@ function linkEl(link) {
   a.href = link.url;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
+  if (link.copy) {
+    // the state's search page cannot be filled in from a link: copy the name, so it only needs pasting
+    a.title = "Copies the owner's name, then opens the state's search. Paste it into the search box.";
+    a.addEventListener("click", () => {
+      const name = owner && owner.name;
+      if (name && navigator.clipboard) navigator.clipboard.writeText(name).catch(() => {});
+      const note = a.parentElement && a.parentElement.querySelector(".copied");
+      if (name && !note) a.after(el("span", "copied", " Name copied. Paste it into the search box."));
+    });
+  }
   return a;
 }
 
@@ -407,10 +431,35 @@ function renderIds() {
   });
 }
 
+// Where the tax bill goes: the city and state, a link to one of the owner's own lots, or, for an organisation,
+// to the spot the address is at (its brief then shows that parcel).
+function taxBillLine(tb) {
+  const p = el("p", "tax-bill");
+  p.appendChild(document.createTextNode("Where the tax bill goes: "));
+  const place = [tb.city, tb.state].filter(Boolean).join(", ") || "not given";
+  const target = tb.lot !== null && tb.lot !== undefined ? () => owner && owner.lots && owner.lots[tb.lot]
+    : tb.point ? () => ({ point: tb.point }) : null;
+  if (!target) {
+    p.appendChild(document.createTextNode(place + "."));
+    return p;
+  }
+  const btn = el("button", "owner-link owner-name-link", place);
+  btn.type = "button";
+  btn.title = tb.lot !== null && tb.lot !== undefined ? "Show the lot the tax bill goes to" : "Show where the tax bill goes";
+  btn.addEventListener("click", () => {
+    const lot = target();
+    if (lot) showLot(lot);
+  });
+  p.appendChild(btn);
+  p.appendChild(document.createTextNode(tb.lot !== null && tb.lot !== undefined ? " (one of its own lots)." : "."));
+  return p;
+}
+
 function renderOwnerSection(block, s) {
   block.className = "block " + s.status;
   block.replaceChildren(el("h2", null, s.title));
   for (const line of s.lines || []) block.appendChild(el("p", null, line));
+  if (s.tax_bill) block.appendChild(taxBillLine(s.tax_bill));
   if (s.holdings && s.holdings.lots && s.holdings.lots.length) {
     const guess = ((s.holdings.shared_land || {}).lots || []).map((lot) => ({ ...lot, guess: true }));
     owner.lots = s.holdings.lots.concat(guess);
@@ -462,7 +511,7 @@ function renderOwnerSection(block, s) {
 async function openOwner(lat, lon, push) {
   if (owner && owner.controller) owner.controller.abort();
   const controller = new AbortController();
-  owner = { lat, lon, lots: [], ids: {}, controller };
+  owner = { lat, lon, lots: [], ids: {}, controller, name: null };
   if (push) setUrl(lat, lon, true);
   briefView.hidden = true;
   lotBar.hidden = true;
@@ -489,6 +538,7 @@ async function openOwner(lat, lon, push) {
     return;
   }
   status.remove();
+  owner.name = head.name;
   ownerView.appendChild(el("h2", "owner-name", head.name));
   ownerView.appendChild(el("p", "owner-as", head.written
     ? `one of the owners in "${head.written}", as the ${head.file} file writes it. The other owners are trusts.`

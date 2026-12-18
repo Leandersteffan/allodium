@@ -172,6 +172,7 @@ section.block.loading .status { margin: 0; }
   text-align: left;
 }
 .back:hover, .owner-link:hover { text-decoration: underline; }
+.owner-name-link { font: inherit; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
 .back:focus-visible, .owner-link:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
 
 .owner-name {
@@ -220,3 +221,4 @@ details.possible summary { cursor: pointer; color: var(--quiet); }
     border-top: 1px solid var(--hairline);
   }
 }
+.copied { color: var(--quiet); font-size: 0.85rem; }

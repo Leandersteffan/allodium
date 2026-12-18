@@ -66,8 +66,12 @@ class FakeArc:
 @pytest.fixture(autouse=True)
 def fresh():
     owner_net.reset()
+    owner_land.WAY.clear()
+    owner_land.NO_PAGE_SIZE.clear()
     yield
     owner_net.reset()
+    owner_land.WAY.clear()
+    owner_land.NO_PAGE_SIZE.clear()
 
 
 def wnr_rows():
@@ -106,7 +110,8 @@ def test_no_mailing_address_or_street_reaches_the_browser():
     h = run(c, "WEYERHAEUSER NR COMPANY", "company")
     assert h["mail_state"] == "WA"
     text = json.dumps(owner_land.public(h)).upper()
-    assert "OCCIDENTAL" not in text and "SEATTLE" not in text
+    assert "OCCIDENTAL" not in text   # the street never; the city and state of the tax bill are shown
+    assert owner_land.public(h)["tax_bill"] == {"city": "Seattle", "state": "WA", "lot": None}
     assert "MAIL_STATE" not in text and "OWNERADDRESS" not in text
     assert set(owner_land.public(h)["lots"][0]) == {"parcel", "acres", "value", "date", "shape", "point", "clicked"}
 
@@ -205,16 +210,31 @@ def test_service_ids_are_stable_and_unique():
 
 
 def test_owner_config_names_real_services_and_known_columns():
+    """Every column the owner page asks for is a column of its layer, as the layer's metadata listed them
+    (fixtures/owner/layer_columns.json, recorded from each layer's ?f=json)."""
     names = {s["name"] for s in brief.SERVICES}
     assert set(brief.OWNER_FIELDS) <= names
+    known = load("layer_columns.json")
     for s in brief.SERVICES:
         if not s["owner_field"]:
             continue
-        fields = set(s["fields"].split(","))
-        assert s["owner_field"] in fields, s["name"]
-        for f in (s["value_field"], s["date_field"]):
-            for x in (f if isinstance(f, tuple) else (f,)):
-                assert x is None or x in fields, (s["name"], x)
+        cols = set(known[s["id"]])
+        assert s["owner_field"] in cols, s["name"]
+        assert s["owner_field"] in set(s["fields"].split(",")), s["name"]
+        asked = [s["value_field"], s["date_field"]] + list(s["mail"] or ())
+        for f in asked:
+            for x in owner_land.columns(f):
+                assert x in cols, (s["name"], x)
+        if s["mail"]:
+            assert len(s["mail"]) == 3, s["name"]
+
+
+def test_every_owner_file_has_a_mailing_address_or_says_why_not():
+    for s in brief.SERVICES:
+        if not s["owner_field"]:
+            continue
+        assert bool(s["mail"]) != (s["name"] in brief.NO_MAIL), s["name"]
+    assert set(brief.NO_MAIL) <= {s["name"] for s in brief.SERVICES if s["owner_field"]}
 
 
 @pytest.mark.parametrize("street", ["C/O CT CORPORATION SYSTEM", "C/O CORPORATION SERVICE COMPANY",

@@ -74,12 +74,12 @@ def test_an_unknown_section_is_404(monkeypatch):
     assert api.get("/api/owner/secrets", params={"lat": 1, "lon": 1}).status_code == 404
 
 
-def test_person_pages_setting_gives_land_only(monkeypatch):
+def test_person_pages_setting_gives_the_trust_and_land_only(monkeypatch):
     monkeypatch.setenv("ALLODIUM_PERSON_PAGES", "1")
     holder(monkeypatch, "DOE JANE REVOCABLE LIVING TRUST")
     lands(monkeypatch)
     r = api.get("/api/owner", params={"lat": 46.0, "lon": -112.0})
-    assert r.status_code == 200 and [s["id"] for s in r.json()["sections"]] == ["land"]
+    assert r.status_code == 200 and [s["id"] for s in r.json()["sections"]] == ["trust", "land"]
     assert api.get("/api/owner/land", params={"lat": 46.0, "lon": -112.0}).status_code == 200
     for other in ("registration", "behind", "money", "activity"):
         assert api.get(f"/api/owner/{other}", params={"lat": 46.0, "lon": -112.0}).status_code == 404

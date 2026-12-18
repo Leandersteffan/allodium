@@ -10,6 +10,8 @@ public() drops them before anything goes to the browser."""
 import re
 from collections import Counter
 
+import httpx
+
 from . import brief
 from .owner_kind import is_org, loose_key, name_key, owner_kind
 from .owner_net import BUSY_LINE, Busy, Failed, fetch
@@ -23,6 +25,8 @@ MAX_SIMILAR_NAMES = 20
 SERVER_ONLY = ("mail_state", "mail_address")
 
 NO_FIELD_LINE = "This file cannot be searched by owner, so no list is shown."
+SLOW_ADDRESS_LINE = ("This file is too slow to search by mailing address, so other organisations at the same "
+                     "address are not looked for.")
 
 # Street addresses of commercial registered agents and incorporation services. Thousands of unrelated companies
 # give these as their mailing address, so a match there links nothing.
@@ -216,50 +220,109 @@ def inside_point(shape):
     return [round(max(spans)[1], 6), round(cy, 6)]
 
 
+LONG_WHERE = 1500
+
+
+def host_of(s):
+    return httpx.URL(s["url"]).host or s["id"]
+
+
 async def ask(c, s, params):
-    """One query on the parcel layer. An error answer counts as a failure."""
+    """One query on the parcel layer. An error answer counts as a failure. Each server keeps its own quota, so
+    one that turns a query away with a 429 does not hold up the others. A long where clause (a list of many
+    names) goes as a POST, since some servers refuse a long URL."""
     async def call():
-        r = await c.get(s["url"] + "/query", params={"f": "json", **params}, timeout=PARCEL_TIMEOUT)
+        body = {"f": "json", **params}
+        if len(params.get("where") or "") > LONG_WHERE:
+            r = await c.post(s["url"] + "/query", data=body, timeout=PARCEL_TIMEOUT)
+        else:
+            r = await c.get(s["url"] + "/query", params=body, timeout=PARCEL_TIMEOUT)
         r.raise_for_status()
         data = r.json()
         if not isinstance(data, dict) or data.get("error"):
             raise ValueError("service error")
         return data
     key = s["id"] + "|" + "&".join(f"{k}={params[k]}" for k in sorted(params))
-    return await fetch("parcels", key, call)
+    return await fetch("parcels:" + host_of(s), key, call)
+
+
+NO_PAGE_SIZE = set()   # service ids whose server refuses returnDistinctValues together with resultRecordCount
+
+
+async def distinct(c, s, params):
+    """A returnDistinctValues query. Many map servers refuse it together with resultRecordCount: those are asked
+    again without the page size (the server's own page limit then applies), and remembered."""
+    params = {**params, "returnDistinctValues": "true", "returnGeometry": "false"}
+    if s.get("limit", True) and s["id"] not in NO_PAGE_SIZE:
+        try:
+            return await ask(c, s, {**params, "resultRecordCount": PAGE})
+        except Failed:
+            NO_PAGE_SIZE.add(s["id"])
+    return await ask(c, s, params)
 
 
 async def spellings(c, s, value):
-    """Every spelling in the file that starts like this owner's name, with THE in front or not."""
+    """Every spelling in the file that starts like this owner's name, with THE in front or not. A file that
+    answers none of the ways of asking gives no spellings: the land list then uses the name exactly as written."""
     f = s["owner_field"]
     names = []
     for words in (1, 2):
         p = like_prefix(value, words)
         if not p:
             break
-        names = await _spellings(c, s, f, p)
+        try:
+            names = await _spellings(c, s, f, p)
+        except Failed:
+            return names
         if len(names) < PAGE:
             break
     return names
 
 
+WAY = {}   # service id -> the index of the first way of asking it took, so a refused way is not asked again
+
+
+def next_text(p):
+    """The smallest text after every text that starts with p, for a range query: ACME -> ACMF."""
+    return p[:-1] + chr(ord(p[-1]) + 1)
+
+
+def prefix_wheres(s, f, p):
+    """Ways to ask for names that start with p, in the order tried. UPPER() first, for files that mix case; some
+    servers refuse it, others refuse LIKE with an OR, and a few refuse LIKE altogether (one answers a LIKE with
+    a 429), so the last way is a plain range, which every server takes but which matches the case as written."""
+    out = []
+    if s.get("like", True):
+        for col in (f"UPPER({f})", f):
+            out.append(f"{col} LIKE {sql_text(p + '%')} OR {col} LIKE {sql_text('THE ' + p + '%')}")
+        out.append(f"{f} LIKE {sql_text(p + '%')}")
+    for q in dict.fromkeys((p, p.title())):
+        out.append(f"({f} >= {sql_text(q)} AND {f} < {sql_text(next_text(q))}) OR "
+                   f"({f} >= {sql_text('THE ' + q)} AND {f} < {sql_text('THE ' + next_text(q))})")
+    return out
+
+
 async def _spellings(c, s, f, p):
-    """UPPER() first, for files that mix case. A server that refuses it is asked again without."""
-    for upper in (True, False):
-        col = f"UPPER({f})" if upper else f
-        where = f"{col} LIKE {sql_text(p + '%')} OR {col} LIKE {sql_text('THE ' + p + '%')}"
-        params = {"where": where, "outFields": f, "returnDistinctValues": "true", "returnGeometry": "false"}
-        if s.get("limit", True):
-            params["resultRecordCount"] = PAGE
+    """The first way of asking the server takes. Raises Failed when it takes none."""
+    names, answered = [], False
+    ways = prefix_wheres(s, f, p)
+    start = min(WAY.get(s["id"], 0), len(ways) - 1)
+    for i, where in enumerate(ways[start:], start):
         try:
-            data = await ask(c, s, params)
+            data = await distinct(c, s, {"where": where, "outFields": f})
         except Failed:
-            if upper:
-                continue
-            raise
+            continue
+        if not answered:
+            first_range = next(j for j, w in enumerate(ways) if " >= " in w)
+            WAY[s["id"]] = min(i, first_range)
+        answered = True
         out = [ft.get("attributes", {}).get(f) for ft in data.get("features") or []]
-        return list(dict.fromkeys(n for n in out if isinstance(n, str) and n.strip()))
-    return []
+        names += [n for n in out if isinstance(n, str) and n.strip()]
+        if " >= " not in where or len(names) >= PAGE:
+            break
+    if not answered:
+        raise Failed("spellings")
+    return list(dict.fromkeys(names))
 
 
 async def count(c, s, where):
@@ -278,8 +341,37 @@ def out_fields(s):
     for f in (s.get("value_field"), s.get("date_field")):
         if f:
             names += list(f) if isinstance(f, (tuple, list)) else [f]
-    names += [f for f in (s.get("mail") or ()) if f]
+    names += mail_columns(s)
     return ",".join(dict.fromkeys(names))
+
+
+def columns(f):
+    """A mail entry is one column, a tuple of columns, or None."""
+    if not f:
+        return []
+    return [x for x in f if x] if isinstance(f, (tuple, list)) else [f]
+
+
+def has_mail(s):
+    m = s.get("mail") or ()
+    return bool(m and columns(m[0]))
+
+
+def mail_columns(s):
+    return [c for f in (s.get("mail") or ()) for c in columns(f)]
+
+
+def date_of(s, a):
+    """The purchase date of a row: one date column, or (year column, month column) for a file that splits it."""
+    f = s.get("date_field")
+    if not f:
+        return None
+    if isinstance(f, (tuple, list)):
+        yr, mo = brief.positive(a.get(f[0])), brief.positive(a.get(f[1]))
+        if yr and mo and 1800 < yr < 2200 and 1 <= mo <= 12:
+            return brief.date(int(yr), int(mo), 1).strftime("%B %Y")
+        return None
+    return brief.day(a.get(f))
 
 
 def lot_from(s, feature, clicked_parcel):
@@ -295,48 +387,140 @@ def lot_from(s, feature, clicked_parcel):
         "parcel": str(parcel) if parcel is not None else None,
         "acres": round(acres, 2) if acres else None,
         "value": value_of(a, s.get("value_field")),
-        "date": brief.day(a.get(s["date_field"])) if s.get("date_field") else None,
+        "date": date_of(s, a),
         "shape": shape,
         "point": inside_point(shape),
         "clicked": bool(parcel is not None and clicked_parcel is not None and str(parcel) == str(clicked_parcel)),
+        "site": brief.one_line(info.get("address")),   # for the server only: public() leaves it out
     }
 
 
+def same_street(mail, site):
+    """True when a tax-bill street and a site address start with the same house number and street name."""
+    a, b = street_key(mail).split(), street_key(site).split()
+    return len(a) >= 2 and len(b) >= 2 and a[0].isdigit() and a[:2] == b[:2]
+
+
+def city_only(city):
+    c = re.sub(r"[\s,]+[A-Z]{2}(\s+\d{5}(-?\d{4})?)?$", "", str(city or "").upper().strip())
+    return brief.title_case(c) if c else None
+
+
+def tax_bill(s, rows, lots):
+    """Where the owner's tax bill goes: the city and state, and which of its own lots it goes to, if one.
+    The street stays on the server (it is used only to match a lot or, for an organisation, to place it)."""
+    if not has_mail(s):
+        return None
+    seen = Counter()
+    for ft in rows:
+        street, city, state = mail_of(s, ft.get("attributes") or {})
+        if street or city:
+            seen[(street, city, state)] += 1
+    if not seen:
+        return None
+    street, city, state = seen.most_common(1)[0][0]
+    lot = next((i for i, x in enumerate(lots) if street and x.get("site") and same_street(street, x["site"])), None)
+    return {"city": city_only(city), "state": state, "lot": lot, "street": street, "city_raw": city}
+
+
+CARE_OF = re.compile(r"\s*(C/O|C\\O|CO/|% |ATTN)")
+ZIP = r"\d{5}(?:-?\d{4})?"
+STATE_AT_END = re.compile(r"(?:^|[\s,])([A-Z]{2})\s*,?\s*(" + ZIP + r")?\s*$")
+# street, then CITY, ST ZIP, written in one column: "1 MAIN ST   SPRINGFIELD, IL 62701",
+# "1 MAIN ST, SPRINGFIELD, IL 62701", "1 Main St - Springfield, IL 62701". The ZIP must be there.
+ONE_LINE = re.compile(r"^(.*?\S)(?:\s{2,}|\s*,\s*|\s+-\s+)([A-Z][A-Z .'-]*?)\s*,?\s+([A-Z]{2})\s*,?\s*"
+                      + ZIP + r"\s*$")
+
+
+def _line(a, f):
+    return brief.one_line(a.get(f)) if f else None
+
+
+def _pick_street(a, f):
+    """The street line and its column. Several columns (care-of, co-owner and street lines, as PACS files write
+    them): the last one that is filled in, since the street comes after any care-of or name line."""
+    cols = columns(f)
+    if len(cols) <= 1:
+        return (cols[0] if cols else None), _line(a, cols[0]) if cols else None
+    filled = [(c, _line(a, c)) for c in cols if _line(a, c)]
+    return filled[-1] if filled else (None, None)
+
+
+def _pick_city(a, f):
+    """The city line and its column. Several columns: the first filled in."""
+    for c in columns(f):
+        v = _line(a, c)
+        if v:
+            return c, v
+    return None, None
+
+
+def state_in(text, need_zip=False):
+    """The two-letter state at the end of an address line ("SPRINGFIELD, IL 62701", "LOS ANGELES CA"), or None.
+    need_zip for a street line, where a last word like NE or CT is a direction or a street type."""
+    from .owner_registry import STATES
+    if not text:
+        return None
+    t = str(text).split(";")[0].upper().strip()
+    m = STATE_AT_END.search(t)
+    if not m or m.group(1) not in STATES or (need_zip and not m.group(2)):
+        return None
+    return m.group(1)
+
+
+def mail_parts(s, a):
+    """The tax-bill address of a row as a dict: street, city, state, and the columns the street and city came
+    from (for the same-address query). A file that writes the whole address in one column is split when it can be.
+    A state column that is blank falls back to the state written at the end of the city or street line."""
+    m = list(s.get("mail") or ()) + [None, None, None]
+    street_col, street = _pick_street(a, m[0])
+    city_col, city = _pick_city(a, m[1])
+    state = _line(a, m[2]) if m[2] and not isinstance(m[2], (tuple, list)) else None
+    whole = None
+    raw_street = a.get(street_col) if street_col else None
+    if street and not city and isinstance(raw_street, str):
+        text = raw_street.split(";")[0].strip()
+        parts = ONE_LINE.match(text.upper())
+        if parts and not CARE_OF.match(street.upper()) and len(text) == len(text.upper()):
+            whole = street
+            street = " ".join(text[parts.start(1):parts.end(1)].strip(" ,-").split())
+            city = " ".join(text[parts.start(2):parts.end(2)].split())
+            state = state or parts.group(3)
+    if not state:
+        cities = [v for c in columns(m[1]) for v in [_line(a, c)] if v]
+        state = next((x for x in map(state_in, cities) if x), None) or state_in(whole or street, need_zip=True)
+    return {"street": street, "city": city, "state": state, "street_col": street_col,
+            "street_raw": a.get(street_col) if street_col else None,
+            "city_col": city_col if whole is None else None,
+            "city_raw": a.get(city_col) if city_col and whole is None else None}
+
+
 def mail_of(s, a):
-    m = s.get("mail") or ()
-    street = brief.one_line(a.get(m[0])) if len(m) > 0 and m[0] else None
-    city = brief.one_line(a.get(m[1])) if len(m) > 1 and m[1] else None
-    state = brief.one_line(a.get(m[2])) if len(m) > 2 and m[2] else None
-    return street, city, state
+    p = mail_parts(s, a)
+    return p["street"], p["city"], p["state"]
 
 
 async def shared_address(c, s, rows, exclude_keys):
     """Other organisations in this file at the same mailing address. People are not counted or named."""
-    m = s["mail"]
     addrs = Counter()
     raw = {}
     for ft in rows:
-        a = ft.get("attributes") or {}
-        street, city, _ = mail_of(s, a)
-        if not street:
+        p = mail_parts(s, ft.get("attributes") or {})
+        if not p["street"] or not p["street_col"] or not isinstance(p["street_raw"], str):
             continue
-        k = (street_key(street), (city or "").upper())
+        k = (street_key(p["street"]), (p["city"] or "").upper())
         addrs[k] += 1
-        raw.setdefault(k, (a.get(m[0]), a.get(m[1]) if m[1] else None))
+        raw.setdefault(k, p)
     names, note = [], None
     for k, _ in addrs.most_common(MAX_ADDRESSES):
-        street, city = raw[k]
-        if is_agent_address(street):
+        p = raw[k]
+        if is_agent_address(p["street"]) or is_agent_address(p["street_raw"]):
             note = "Its mailing address is a registered agent's office that many unrelated companies use, so it links nothing."
             continue
-        where = f"{m[0]} = {sql_text(street)}"
-        if m[1] and city:
-            where += f" AND {m[1]} = {sql_text(city)}"
-        params = {"where": where, "outFields": s["owner_field"], "returnDistinctValues": "true",
-                  "returnGeometry": "false"}
-        if s.get("limit", True):
-            params["resultRecordCount"] = PAGE
-        data = await ask(c, s, params)
+        where = f"{p['street_col']} = {sql_text(p['street_raw'])}"
+        if p["city_col"] and isinstance(p["city_raw"], str) and p["city_raw"].strip():
+            where += f" AND {p['city_col']} = {sql_text(p['city_raw'])}"
+        data = await distinct(c, s, {"where": where, "outFields": s["owner_field"]})
         found = list(dict.fromkeys(
             n.strip() for n in (ft.get("attributes", {}).get(s["owner_field"]) for ft in data.get("features") or [])
             if isinstance(n, str) and n.strip()))
@@ -382,7 +566,7 @@ async def holdings(c, s, value, kind, clicked_parcel=None):
     if not f or not value:
         return {"searchable": False, "lots": [], "count": 0, "shown": 0, "acres": None, "value": None,
                 "same": [], "shared": [], "shared_note": None, "similar": [], "similar_note": None,
-                "shared_land": None, "mail_state": None, "mail_address": None}
+                "shared_land": None, "mail_state": None, "mail_address": None, "tax_bill": None}
     org = is_org(kind)
     names = await spellings(c, s, value)
     key = name_key(value)
@@ -409,7 +593,9 @@ async def holdings(c, s, value, kind, clicked_parcel=None):
             k = None
         same.append({"name": n, "count": k})
     shared, note = [], None
-    if org and s.get("mail") and s["mail"][0]:
+    if org and has_mail(s) and not s.get("by_address", True):
+        note = SLOW_ADDRESS_LINE
+    elif org and has_mail(s):
         exclude = {key, loose_key(value)} | {name_key(n) for n in same_names}
         try:
             shared, note = await shared_address(c, s, rows, exclude)
@@ -450,12 +636,13 @@ async def holdings(c, s, value, kind, clicked_parcel=None):
         "shared_land": shared_land,
         "mail_state": states.most_common(1)[0][0] if states else None,
         "mail_address": main_address(s, rows) if org else None,
+        "tax_bill": tax_bill(s, rows, lots),
     }
 
 
 def main_address(s, rows):
     """The commonest (street, city) the tax bills of these rows go to. For the server only."""
-    if not s.get("mail") or not s["mail"][0]:
+    if not has_mail(s):
         return None
     seen = Counter()
     for ft in rows:
@@ -465,9 +652,19 @@ def main_address(s, rows):
     return seen.most_common(1)[0][0] if seen else None
 
 
+def public_tax_bill(tb):
+    """City, state and the lot index; a map point only when the server placed one (organisations)."""
+    out = {k: tb.get(k) for k in ("city", "state", "lot")}
+    if tb.get("point"):
+        out["point"] = tb["point"]
+    return out
+
+
 def public(h):
     """What the browser gets: no mailing state, and lots that carry only parcel, acres, value, date and outline."""
     out = {k: v for k, v in h.items() if k not in SERVER_ONLY}
+    if h.get("tax_bill"):
+        out["tax_bill"] = public_tax_bill(h["tax_bill"])
     keys = ("parcel", "acres", "value", "date", "shape", "point", "clicked")
     out["lots"] = [{k: lot.get(k) for k in keys} for lot in h.get("lots") or []]
     if h.get("shared_land"):

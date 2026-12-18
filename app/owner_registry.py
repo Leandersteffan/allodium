@@ -103,14 +103,15 @@ def land_state(service):
 
 
 def search_links(land, mail):
-    """The business-search pages of the land's state and the mailing state, land first, each once."""
+    """The business-search pages of the land's state and the mailing state, land first, each once. copy marks a link
+    whose click copies the owner's name first, so it can be pasted into the state's search box."""
     links = []
     if land in STATE_SEARCH:
-        links.append({"label": f"Search the {STATES[land]} business registry by name (the land is in {STATES[land]})",
-                      "url": STATE_SEARCH[land]})
+        links.append({"label": f"Look it up in {STATES[land]} (the land is in {STATES[land]})",
+                      "url": STATE_SEARCH[land], "copy": True})
     if mail and mail != land and mail in STATE_SEARCH:
-        links.append({"label": f"Search the {STATES[mail]} business registry by name "
-                               f"(the tax bill goes to {STATES[mail]})", "url": STATE_SEARCH[mail]})
+        links.append({"label": f"Look it up in {STATES[mail]} (the tax bill goes to {STATES[mail]})",
+                      "url": STATE_SEARCH[mail], "copy": True})
     return links
 
 
@@ -579,11 +580,23 @@ async def registration_section(o):
                               "url": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={w['cik']}"}
             links.append({"label": "Wikidata", "url": f"https://www.wikidata.org/wiki/{w['qid']}"})
             sources.append("Wikidata")
-    if not m and not g:
+    oc_hit = False
+    if not m:
+        from . import owner_oc
+        oc = await owner_oc.oc_lines(o.name, land_state(o.service), mail_state)
+        oc_hit = bool(oc["registered"])
+        if oc_hit:
+            lines = oc["lines"] + lines
+            links = oc["links"] + links
+            sources.append("OpenCorporates (Open Database Licence)")
+            registered = registered or oc["registered"]
+        elif not g:
+            lines += oc["lines"]
+    if not m and not g and not oc_hit:
         lines.insert(0, "No open registry connected here has a record under this exact name.")
         links += search_links(land_state(o.service), mail_state)
         lines.append("Most states publish their registry only through a search page, not as open data.")
-    status = "ok" if (m or (g and g["strong"])) else "empty"
+    status = "ok" if (m or (g and g["strong"]) or oc_hit) else "empty"
     out = make_section("registration", lines, "; ".join(dict.fromkeys(sources)) or "Open state registries; GLEIF",
                        status, links=links, possible=possible, ids=ids)
     if registered:

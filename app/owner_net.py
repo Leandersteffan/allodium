@@ -32,6 +32,7 @@ LIMITS = {
     "parcels": [(5, 1)],
     "fec": [(1, 1)],
     "courtlistener": [(1, 1)],
+    "opencorporates": [(1, 1), (300, 86400)],
 }
 
 

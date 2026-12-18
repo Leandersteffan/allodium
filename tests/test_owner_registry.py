@@ -113,9 +113,9 @@ def test_no_record_anywhere_links_the_states_search(monkeypatch):
                        **{"api.gleif.org": {"data": []}})
     assert s["lines"][0] == "No open registry connected here has a record under this exact name."
     assert [x["url"] for x in s["links"]] == [owner_registry.STATE_SEARCH["MT"], owner_registry.STATE_SEARCH["WA"]]
-    assert s["links"][0]["label"] == "Search the Montana business registry by name (the land is in Montana)"
-    assert s["links"][1]["label"] == ("Search the Washington business registry by name "
-                                      "(the tax bill goes to Washington)")
+    assert s["links"][0]["label"] == "Look it up in Montana (the land is in Montana)"
+    assert s["links"][1]["label"] == "Look it up in Washington (the tax bill goes to Washington)"
+    assert all(x["copy"] for x in s["links"])
     assert s["status"] == "empty"
 
 
@@ -143,3 +143,32 @@ def test_a_different_company_with_a_similar_name_is_not_matched(monkeypatch):
     s, _ = section_for(monkeypatch, name="WEYERHAEUSER COMPANY")
     assert not any("NR" in line for line in s["lines"])
     assert not any("NR" in p for p in s.get("possible", []))
+
+
+def test_opencorporates_fills_in_when_no_open_registry_has_it(monkeypatch):
+    from app import owner_oc
+
+    async def oc(name, land, mail):
+        assert (land, mail) == ("MT", "WA")
+        return {"lines": ["OpenCorporates: registered in Washington since 2004, number 1, status Active."],
+                "links": [{"label": "The OpenCorporates record", "url": "https://opencorporates.com/companies/us_wa/1"}],
+                "registered": "registered in Washington · since 2004"}
+    monkeypatch.setattr(owner_oc, "oc_lines", oc)
+    empty = {k: [] for k in ("data.ny.gov", "4ykn-tg5h", "data.oregon.gov", "n7gp-d28j", "data.texas.gov")}
+    s, _ = section_for(monkeypatch, name="EXAMPLE TIMBER HOLDINGS LLC", **empty, **{"api.gleif.org": {"data": []}})
+    assert s["lines"][0] == "OpenCorporates: registered in Washington since 2004, number 1, status Active."
+    assert s["registered"] == "registered in Washington · since 2004" and s["status"] == "ok"
+    assert "OpenCorporates" in s["source"]
+    assert s["links"][0]["url"].startswith("https://opencorporates.com/")
+
+
+def test_without_an_opencorporates_hit_the_search_links_stay(monkeypatch):
+    from app import owner_oc
+
+    async def oc(name, land, mail):
+        return {"lines": [owner_oc.NO_KEY_LINE], "links": [], "registered": None}
+    monkeypatch.setattr(owner_oc, "oc_lines", oc)
+    empty = {k: [] for k in ("data.ny.gov", "4ykn-tg5h", "data.oregon.gov", "n7gp-d28j", "data.texas.gov")}
+    s, _ = section_for(monkeypatch, name="EXAMPLE TIMBER HOLDINGS LLC", **empty, **{"api.gleif.org": {"data": []}})
+    assert owner_oc.NO_KEY_LINE in s["lines"] and s["status"] == "empty"
+    assert [x["url"] for x in s["links"]][:1] == [owner_registry.STATE_SEARCH["MT"]]
