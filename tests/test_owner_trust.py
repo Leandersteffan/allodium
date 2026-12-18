@@ -223,3 +223,8 @@ def test_the_habit_needs_enough_clear_lines(monkeypatch):
     assert asyncio.run(owner_land.name_habit(None, s)) is None
     monkeypatch.setattr(owner_land, "ask", many)
     assert asyncio.run(owner_land.name_habit(None, s)) == 31 / 42
+
+
+def test_a_buyer_line_counts_as_an_owner_line():
+    assert owner.owner_texts(["Buyer in the sale of 4 June 2026: Example Holdings LLC.",
+                              "Buyer in the latest sale: Jane Doe."]) == ["Example Holdings LLC", "Jane Doe"]

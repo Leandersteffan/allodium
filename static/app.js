@@ -192,7 +192,7 @@ function render(brief) {
     block.appendChild(h);
     for (const line of s.lines) {
       const p = document.createElement("p");
-      const m = s.id === "holding" && brief.owner_page && /^(Owner of record|Taxpayer of record|Title owner|Deed holder of record|Grantee of record): (.+?)\.?$/.exec(line);
+      const m = s.id === "holding" && brief.owner_page && /^(Owner of record|Taxpayer of record|Title owner|Deed holder of record|Grantee of record|Buyer in the sale of [^:]+|Buyer in the latest sale): (.+?)\.?$/.exec(line);
       if (m) {
         // the owner's name is the way into the owner page
         p.appendChild(document.createTextNode(m[1] + ": "));

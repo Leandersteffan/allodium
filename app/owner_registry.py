@@ -30,6 +30,8 @@ STATE_SEARCH = {
     "AL": "https://arc-sos.state.al.us/CGI/CORPNAME.MBR/INPUT",
     "AR": "https://www.ark.org/corp-search/",
     "AZ": "https://ecorp.azcc.gov/EntitySearch/Index",
+    "CO": "https://www.sos.state.co.us/biz/BusinessEntityCriteriaExt.do",
+    "CT": "https://service.ct.gov/business/s/onlinebusinesssearch",
     "CA": "https://bizfileonline.sos.ca.gov/search/business",
     "DC": "https://corponline.dcra.dc.gov/",
     "DE": "https://icis.corp.delaware.gov/ecorp/entitysearch/namesearch.aspx",
@@ -58,12 +60,18 @@ STATE_SEARCH = {
     "NJ": "https://www.njportal.com/DOR/BusinessNameSearch/",
     "NM": "https://enterprise.sos.nm.gov/search/business",
     "NV": "https://esos.nv.gov/EntitySearch/OnlineEntitySearch",
+    "NY": "https://apps.dos.ny.gov/publicInquiry/",
     "OH": "https://businesssearch.ohiosos.gov/",
     "OK": "https://www.sos.ok.gov/corp/corpInquiryFind.aspx",
+    "OR": "https://egov.sos.state.or.us/br/pkg_web_name_srch_inq.login",
+    "PA": "https://file.dos.pa.gov/search/business",
     "RI": "https://business.sos.ri.gov/CorpWeb/CorpSearch/CorpSearch.aspx",
     "SC": "https://businessfilings.sc.gov/BusinessFiling/Entity/Search",
     "SD": "https://sosenterprise.sd.gov/BusinessServices/Business/FilingSearch.aspx",
     "TN": "https://tnbear.tn.gov/Ecommerce/FilingSearch.aspx",
+    # Texas charges for its own registry search; the Comptroller's free franchise-tax search lists the same
+    # companies with their registered agent and officers.
+    "TX": "https://comptroller.texas.gov/taxes/franchise/account-status/search",
     "UT": "https://businessregistration.utah.gov/EntitySearch/OnlineEntitySearch",
     "VA": "https://cis.scc.virginia.gov/EntitySearch/Index",
     "VT": "https://bizfilings.vermont.gov/online/BusinessInquire/",
@@ -131,16 +139,16 @@ def search_term(name):
 
 
 def search_links(land, mail, name=None):
-    """The business-search pages of the land's state and the mailing state, land first, each once. copy is the
-    search term a click copies, so it can be pasted into the state's search box."""
+    """The business-search pages of the land's state, the mailing state and Delaware, each once, in that order.
+    Delaware is where many companies that hold land elsewhere are formed. copy is the search term a click
+    copies, so it can be pasted into the state's search box."""
     copy = search_term(name) if name else True
-    links = []
-    if land in STATE_SEARCH:
-        links.append({"label": f"Look it up in {STATES[land]} (the land is in {STATES[land]})",
-                      "url": STATE_SEARCH[land], "copy": copy})
-    if mail and mail != land and mail in STATE_SEARCH:
-        links.append({"label": f"Look it up in {STATES[mail]} (the tax bill goes to {STATES[mail]})",
-                      "url": STATE_SEARCH[mail], "copy": copy})
+    links, seen = [], set()
+    for code, why in ((land, f"the land is in {STATES.get(land)}"), (mail, f"the tax bill goes to {STATES.get(mail)}"),
+                      ("DE", "many companies are formed there")):
+        if code and code in STATE_SEARCH and code not in seen:
+            seen.add(code)
+            links.append({"label": f"Look it up in {STATES[code]} ({why})", "url": STATE_SEARCH[code], "copy": copy})
     return links
 
 
@@ -624,8 +632,9 @@ async def registration_section(o):
             lines += oc["lines"]
     if not m and not g and not oc_hit:
         lines.insert(0, "No open registry connected here has a record under this exact name.")
-        links += search_links(land_state(o.service), mail_state, o.name)
         lines.append("Most states publish their registry only through a search page, not as open data.")
+    # the states' own search pages, always, to check by hand
+    links += search_links(land_state(o.service), mail_state, o.name)
     status = "ok" if (m or (g and g["strong"]) or oc_hit) else "empty"
     out = make_section("registration", lines, "; ".join(dict.fromkeys(sources)) or "Open state registries; GLEIF",
                        status, links=links, possible=possible, ids=ids, people=people)

@@ -211,7 +211,8 @@ def trust_parts(name, habit=None):
 NO_TRUSTEE_LINE = ("The record does not name a trustee, so the trustee is not public here. Trustees are usually "
                    "named in the deed, which the county recorder keeps and does not publish as open data.")
 OWNER_LABELS = re.compile(r"^(Owner of record|Second owner|Other owners?|Co-owner|Taxpayer of record|Title owner|"
-                          r"Deed holder of record|Grantee of record|In care of): (.+?)\.?$")
+                          r"Deed holder of record|Grantee of record|In care of|Buyer in the sale of [^:]+|Buyer in the latest sale): "
+                          r"(.+?)\.?$")
 
 
 def owner_texts(lines):

@@ -112,9 +112,10 @@ def test_no_record_anywhere_links_the_states_search(monkeypatch):
     s, _ = section_for(monkeypatch, name="EXAMPLE TIMBER HOLDINGS LLC", **empty,
                        **{"api.gleif.org": {"data": []}})
     assert s["lines"][0] == "No open registry connected here has a record under this exact name."
-    assert [x["url"] for x in s["links"]] == [owner_registry.STATE_SEARCH["MT"], owner_registry.STATE_SEARCH["WA"]]
+    assert [x["url"] for x in s["links"]] == [owner_registry.STATE_SEARCH[c] for c in ("MT", "WA", "DE")]
     assert s["links"][0]["label"] == "Look it up in Montana (the land is in Montana)"
     assert s["links"][1]["label"] == "Look it up in Washington (the tax bill goes to Washington)"
+    assert s["links"][2]["label"] == "Look it up in Delaware (many companies are formed there)"
     assert all(x["copy"] for x in s["links"])
     assert s["status"] == "empty"
 
@@ -123,7 +124,7 @@ def test_the_land_state_link_is_not_repeated_when_the_mail_goes_there_too(monkey
     empty = {k: [] for k in ("data.ny.gov", "4ykn-tg5h", "data.oregon.gov", "n7gp-d28j", "data.texas.gov")}
     s, _ = section_for(monkeypatch, name="EXAMPLE TIMBER HOLDINGS LLC", mail_state="MT", **empty,
                        **{"api.gleif.org": {"data": []}})
-    assert [x["url"] for x in s["links"]] == [owner_registry.STATE_SEARCH["MT"]]
+    assert [x["url"] for x in s["links"]] == [owner_registry.STATE_SEARCH["MT"], owner_registry.STATE_SEARCH["DE"]]
 
 
 def test_every_us_parcel_file_knows_its_state():
@@ -190,4 +191,18 @@ def test_the_copied_search_term_is_what_state_searches_find(name, term):
 
 def test_search_links_carry_the_term_to_copy():
     links = owner_registry.search_links("CA", "NV", "R S F SUNNYDALE LLC")
-    assert [x["copy"] for x in links] == ["RSF SUNNYDALE", "RSF SUNNYDALE"]
+    assert [x["copy"] for x in links] == ["RSF SUNNYDALE"] * 3
+
+
+def test_every_state_has_a_search_page_and_delaware_is_listed_once():
+    assert set(owner_registry.STATES) <= set(owner_registry.STATE_SEARCH)
+    links = owner_registry.search_links("DE", "DE", "EXAMPLE LLC")
+    assert [x["url"] for x in links] == [owner_registry.STATE_SEARCH["DE"]]
+    assert links[0]["label"] == "Look it up in Delaware (the land is in Delaware)"
+
+
+def test_the_search_links_stay_when_a_registry_finds_the_company(monkeypatch):
+    s, _ = section_for(monkeypatch)
+    assert s["status"] == "ok"
+    assert [x["url"] for x in s["links"] if x["label"].startswith("Look it up")][-1] == \
+        owner_registry.STATE_SEARCH["DE"]
