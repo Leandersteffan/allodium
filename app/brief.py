@@ -72,7 +72,7 @@ PUBLIC_OWNER = re.compile("|".join([
     r"\b(housing|port|transit|airport|turnpike|water|sewer|building) auth(ority)?\b", r"\bwater management district\b",
 ]))
 PRIVATE_FORM = re.compile(
-    r"\b(llc|l l c|inc|incorporated|corp|corporation|company|lp|llp|ltd|limited|bank|partners|partnership|"
+    r"\b(llc|l l c|inc|incorporated|corp|corporation|company|lp|llp|lllp|pllc|ltd|limited|bank|partners|partnership|"
     r"holdings|associates|properties|investments|realty|enterprises|ventures)\b"
 )
 
@@ -2078,6 +2078,11 @@ LOS_ANGELES_NOTE = (
 MARIPOSA_NOTE = "The Mariposa County file names the owner. It carries no values."
 
 
+def slug(name):
+    """A stable id for a parcel file, from its name: Clark County, outside Battle Ground -> clark-county-outside-battle-ground."""
+    return re.sub(r"[^a-z0-9]+", "-", (name or "").lower().replace("ñ", "n")).strip("-")
+
+
 def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True, identify=False,
         level="state", socrata=False, miss=None, roll=True, envelope_first=False, where=None,
         joins=None, join_key=None, join_pattern=None):
@@ -2090,11 +2095,13 @@ def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True,
     envelope_first=True skips the point query, for a server where a point is slow or misses and a small box is not.
     where narrows a query layer to some rows, for a file that keeps several rows for one parcel.
     joins are other layers asked by the parcel's join_key after a hit. Their fields come back with each join's
-    prefix. join_pattern is the shape a key must have before it goes into a where clause."""
-    return {"name": name, "url": url, "box": box, "fields": fields, "source": source,
+    prefix. join_pattern is the shape a key must have before it goes into a where clause.
+    The owner page adds owner_field, mail, value_field and date_field from OWNER_FIELDS below."""
+    return {"id": slug(name), "name": name, "url": url, "box": box, "fields": fields, "source": source,
             "build": build, "note": note, "wkid": wkid, "limit": limit, "identify": identify,
             "level": level, "socrata": socrata, "miss": miss, "roll": roll, "envelope_first": envelope_first,
-            "where": where, "joins": joins or [], "join_key": join_key, "join_pattern": join_pattern}
+            "where": where, "joins": joins or [], "join_key": join_key, "join_pattern": join_pattern,
+            "owner_field": None, "mail": None, "value_field": None, "date_field": None}
 
 
 def county(name, url, box, fields, source, build, note=None, **kw):
@@ -2522,6 +2529,91 @@ SERVICES = [
 ]
 
 
+def o(owner_field, value_field=None, date_field=None, mail=None):
+    return {"owner_field": owner_field, "value_field": value_field, "date_field": date_field, "mail": mail}
+
+
+# For the owner page: the column that holds the owner as the file writes it, the roll value (one column, or
+# several to add up), the purchase date, and the mailing address columns (street, city, state). The mailing
+# address is used on the server only, to find other organisations at the same address. It never reaches the
+# browser. A file left out here, or one whose owner is spread over several columns, gets no list.
+OWNER_FIELDS = {
+    "Maricopa County": o("OWNER_NAME", "FCV_CUR", "SALE_DATE", ("MAIL_ADDR1", "MAIL_CITY", "MAIL_STATE")),
+    "Detroit": o("taxpayer_1", "amt_assessed_value", "sale_date", ("taxpayer_address", "taxpayer_city", "taxpayer_state")),
+    "Macomb County": o("ownername1"),
+    "Philadelphia": o("owner1"),
+    "Montgomery County, Pennsylvania": o("OWN1", "TOTAL_APPR", "SALE_DATE"),
+    "Lake County, Illinois": o("taxpayer_name"),
+    "St. Louis City": o("OwnerName", "AsdTotal"),
+    "St. Louis County": o("OWNER_NAME", "TOTAPVAL"),
+    "Oklahoma County": o("name1", "currentmarket", "RecordedDate"),
+    "Tulsa County": o("Owner", "TotalAcctValue", "SaleDate"),
+    "Canadian County": o("owners_name", "total_val"),
+    "Sioux Falls": o("OWNNAME1"),
+    "Scott County, Iowa": o("DeedHold", "TotVal", "SaleDate"),
+    "Atlanta": o("OWNERNME1", "TOT_APPR"),
+    "DeKalb County": o("OWNERNME1", "TOTAPR1"),
+    "Gwinnett County": o("OWNER1", "TOTVAL1"),
+    "Bernalillo County": o("OWNER", "TOTVALUE"),
+    "Doña Ana County": o("OWNERNAME", ("LANDVALUE", "BLDGVALUE")),
+    "Santa Fe": o("owner_name", ("current_assessed_land", "current_assessed_imp")),
+    "Laramie County": o("name1", "totalcostv"),
+    "Marion County": o("FULLOWNERNAME", "ASSESSORYEAR_TOTALAV"),
+    "Cass County": o("Name"),
+    "Prince William County": o("CAMA_OWNER_CUR"),
+    "Snohomish County": o("ownername", "mkttl"),
+    "Spokane County": o("owner_name", "assessed_amt"),
+    "Clark County, outside Battle Ground": o("Owner", "TotProp"),
+    "Clark County, inside Battle Ground": o("Owner", "TotProp"),
+    "Thurston County": o("OWNER_NAME", "TOTAL_VALUE", "SALE_DATE"),
+    "Yakima County": o("ORG_NAME", ("MKT_LAND", "MKT_IMPVT")),
+    "Whatcom County": o("title_owner_name", "market"),
+    "Benton County": o("owner_name", "appraised_val"),
+    "Skagit County": o("OwnerName", "TotalMktValue", "SaleDate"),
+    "Grant County": o("OwnerName"),
+    "Island County": o("taxpayer", "market_value"),
+    "Chelan County": o("sde_CHELAN_PACS_TABLE_Owner_Nam"),
+    "Clallam County": o("OWNER", "MKT_VALUE"),
+    "Walla Walla County": o("py_owner_name", "market"),
+    "Kittitas County": o("t2_Owner"),
+    "Pend Oreille County": o("ownr_nm", "market", "sl_dt"),
+    "Lincoln County, Washington": o("TitleOwner"),
+    "San Diego County": o("OWN_NAME1", "ASR_TOTAL"),
+    "San Bernardino County": o("OWNER_NAME", ("LAND_VALUE", "IMPR_VALUE")),
+    "El Dorado County": o("OWNER_NAME"),
+    "Mendocino County": o("OWNER", ("LANDV", "IMPV")),
+    "Mariposa County": o("OwnerFull"),
+    "Los Angeles County": o("OwnerFullName", ("Roll_LandValue", "Roll_ImpValue"), "LastSaleDate",
+                            ("MailAddress", "MailCity", None)),
+    "Contra Costa County": o("P_OWNER_NM"),
+    "Oakland": o("OWNER_NAME", "ASSESSED_V"),
+    "Montana": o("OwnerName", "TotalValue", None, ("OwnerAddress1", "OwnerCity", "OwnerState")),
+    "North Carolina": o("ownname", "parval", "saledate"),
+    "New York": o("PRIMARY_OWNER", "FULL_MARKET_VAL"),
+    "Connecticut": o("Owner", "Assessed_Total", "Sale_Date"),
+    "Massachusetts": o("OWNER1", "TOTAL_VAL", "LS_DATE"),
+    "Wisconsin": o("OWNERNME1", "ESTFMKVALUE"),
+    "Vermont": o("OWNER1", "REAL_FLV"),
+    "New Jersey": o("OWNER_NAME", "NET_VALUE", "DEED_DATE"),
+    "Florida": o("OWN_NAME", "JV"),
+    "Ohio": o("OWNER1"),
+    "Minnesota": o("owner_name", "emv_total", "sale_date"),
+    "Tennessee": o("OWNER"),
+    "Arkansas": o("ownername", "totalvalue"),
+    "Texas": o("OWNER_NAME"),
+    "West Virginia": o("FullOwnerName"),
+    "Mississippi West": o("OWNNAME", "TOTVAL", None, ("MAILADD1", "MCITY1", "MSTATE1")),
+    "Mississippi East": o("OWNNAME", "TOTVAL", None, ("MAILADD1", "MCITY1", "MSTATE1")),
+    "Anchorage": o("Owner_Name", "Appraised_Total_Value"),
+    "Juneau": o("OWNERS", "AE_CAMAVAL"),
+    "Skagway": o("OWNER"),
+}
+for _s in SERVICES:
+    if _s["name"] in OWNER_FIELDS and not _s["identify"] and not _s["socrata"]:
+        _s.update(OWNER_FIELDS[_s["name"]])
+SERVICE_BY_ID = {_s["id"]: _s for _s in SERVICES}
+
+
 def matching_services(lat, lon, services=None):
     """The files whose box holds the point. County and city files come before statewide ones, else list order."""
     hits = [s for s in (SERVICES if services is None else services)
@@ -2873,6 +2965,9 @@ def hit_section(s, feature, lat=None, lon=None):
         lines.append("The tax roll can lag a sale. It shows who was assessed, not a title search.")
     if s["note"]:
         lines.append(s["note"])
+    info["service"] = s.get("id")
+    field = s.get("owner_field")
+    info["owner_value"] = clean((feature.get("attributes") or {}).get(field)) if field else None
     return section("holding", "Who holds it", lines, s["source"], "ok", links), info
 
 
@@ -3621,11 +3716,21 @@ async def build_brief(lat, lon):
     land_sec, land_info = ld if isinstance(ld, tuple) else (ld, None)
     ind_sec, ind_info = ind if isinstance(ind, tuple) else (ind, None)
     shape = hold_info.pop("shape", None) if hold_info else None
+    owner_page = False
+    if hold_info:
+        owner_value = hold_info.pop("owner_value", None)
+        hold_info.pop("service", None)
+        name = owner_value or hold_info.get("raw_owner")
+        if name and hold_info.get("owner"):
+            from .owner import person_pages
+            from .owner_kind import is_org, page_owner
+            owner_page = is_org(page_owner(name)[0]) or person_pages()
     out = {
         "lat": lat,
         "lon": lon,
         "headline": make_headline(hold_info, land_info, bool(matching_services(lat, lon)), ind_info),
         "sections": [hold_sec, land_sec, ind_sec, cov, fld, sol, win, wat, grd, acc],
+        "owner_page": owner_page,
     }
     if shape:
         out["parcel"] = {"shape": shape, "nearest": hold_info.get("nearest_m") is not None}

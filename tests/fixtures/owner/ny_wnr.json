@@ -1,0 +1,25 @@
+[
+ {
+  "dos_id": "3738469",
+  "current_entity_name": "WEYERHAEUSER NR COMPANY",
+  "initial_dos_filing_date": "2008-10-31T00:00:00.000",
+  "county": "Erie",
+  "jurisdiction": "Washington",
+  "entity_type": "FOREIGN BUSINESS CORPORATION",
+  "dos_process_name": "C/O CORPORATION SERVICE COMPANY",
+  "dos_process_address_1": "80 STATE STREET",
+  "dos_process_city": "ALBANY",
+  "dos_process_state": "NY",
+  "dos_process_zip": "12207",
+  "chairman_name": "JANE Q EXAMPLE",
+  "chairman_address_1": "12 MADE UP LANE",
+  "chairman_city": "NOWHERE",
+  "chairman_state": "WA",
+  "chairman_zip": "98104",
+  "registered_agent_name": "CORPORATION SERVICE COMPANY",
+  "registered_agent_address_1": "80 STATE STREET",
+  "registered_agent_city": "ALBANY",
+  "registered_agent_state": "NEW YORK",
+  "registered_agent_zip": "122072543"
+ }
+]

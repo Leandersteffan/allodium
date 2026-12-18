@@ -1,0 +1,16 @@
+[
+ {
+  "business_id": "001t000000WnP5rAAF",
+  "name__c": "Jane Q. Example",
+  "designation": "President",
+  "residence_address": "12 MADE UP LANE, NOWHERE, WA",
+  "residence_city": "NOWHERE",
+  "business_email": "jane@example.org"
+ },
+ {
+  "business_id": "001t000000WnP5rAAF",
+  "name__c": "John R. Sample",
+  "designation": "Secretary",
+  "residence_address": "34 INVENTED RD, NOWHERE, WA"
+ }
+]

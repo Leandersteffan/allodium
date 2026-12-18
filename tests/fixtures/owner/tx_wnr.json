@@ -1,0 +1,20 @@
+[
+ {
+  "taxpayer_number": "12634812577",
+  "taxpayer_name": "WEYERHAEUSER NR COMPANY",
+  "taxpayer_address": "220 OCCIDENTAL AVE S",
+  "taxpayer_city": "SEATTLE",
+  "taxpayer_state": "WA",
+  "taxpayer_zip": "98104",
+  "taxpayer_county_code": "0",
+  "taxpayer_organizational_type": "CF",
+  "record_type_code": "V",
+  "responsibility_beginning_date": "2009-01-01T00:00:00.000",
+  "secretary_of_state_sos_or_coa_file_number": "0801038455",
+  "sos_charter_date": "2008-10-08T00:00:00.000",
+  "sos_status_date": "2008-10-08T00:00:00.000",
+  "sos_status_code": "A",
+  "right_to_transact_business_code": "A",
+  "_621111": "322211"
+ }
+]

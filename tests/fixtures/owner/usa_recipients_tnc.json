@@ -1,0 +1,93 @@
+{
+ "page_metadata": {
+  "page": 1,
+  "total": 34,
+  "limit": 10,
+  "next": 2,
+  "previous": null,
+  "hasNext": true,
+  "hasPrevious": false
+ },
+ "results": [
+  {
+   "id": "f4c98aa6-d977-f0bf-9a0f-43d4df01359a-R",
+   "duns": "072656630",
+   "uei": "THG1JDUEQKQ8",
+   "name": "THE NATURE CONSERVANCY",
+   "recipient_level": "R",
+   "amount": 52390778.29
+  },
+  {
+   "id": "d1b5c59d-4af5-cf6f-fb18-64b7e2d29eee-R",
+   "duns": null,
+   "uei": null,
+   "name": "THE NATURE CONSERVANCY",
+   "recipient_level": "R",
+   "amount": 12194641.74
+  },
+  {
+   "id": "f800508b-0597-6a8b-11c7-0b98ef891240-C",
+   "duns": "245260872",
+   "uei": "NLKKWZXPJM39",
+   "name": "THE NATURE CONSERVANCY OF CANADA",
+   "recipient_level": "C",
+   "amount": 6597013.96
+  },
+  {
+   "id": "f800508b-0597-6a8b-11c7-0b98ef891240-P",
+   "duns": "245260872",
+   "uei": "NLKKWZXPJM39",
+   "name": "THE NATURE CONSERVANCY OF CANADA",
+   "recipient_level": "P",
+   "amount": 6597013.96
+  },
+  {
+   "id": "8eb3e78d-eeaa-4321-15ca-7d6250a3b723-R",
+   "duns": "840632616",
+   "uei": "GZN3VLGKHL85",
+   "name": "THE NATURE CONSERVANCY",
+   "recipient_level": "R",
+   "amount": 0.0
+  },
+  {
+   "id": "6e8d8a34-4e6d-2654-1584-b90190bf9812-R",
+   "duns": null,
+   "uei": null,
+   "name": "THE NATURE CONSERVANCY OF WASHINGTON",
+   "recipient_level": "R",
+   "amount": 0.0
+  },
+  {
+   "id": "dcdbbb6e-c147-b494-a6c5-e472cffbc417-R",
+   "duns": null,
+   "uei": null,
+   "name": "THE NATURE CONSERVANCY OF",
+   "recipient_level": "R",
+   "amount": 0.0
+  },
+  {
+   "id": "d3271bca-aba5-8822-0696-4cfe35b36a33-R",
+   "duns": null,
+   "uei": null,
+   "name": "THE NATURE CONSERVANCY OF RHODE ISLAND",
+   "recipient_level": "R",
+   "amount": 0.0
+  },
+  {
+   "id": "6dce7295-0504-ff7f-bcfa-461ed900c084-C",
+   "duns": "119731417",
+   "uei": "R8B7BHN7K7V5",
+   "name": "THE NATURE CONSERVANCY",
+   "recipient_level": "C",
+   "amount": 0.0
+  },
+  {
+   "id": "bfcf667f-9ab0-dea3-6908-1ade4e9c529d-R",
+   "duns": "039801097",
+   "uei": "JR8YX7AL9MA1",
+   "name": "THE NATURE CONSERVANCY",
+   "recipient_level": "R",
+   "amount": 0.0
+  }
+ ]
+}

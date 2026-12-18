@@ -1,0 +1,32 @@
+{
+  "head" : {
+    "vars" : [ "item", "itemLabel", "cik", "inception", "parentLabel", "ownerLabel" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "item" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q1780382"
+      },
+      "cik" : {
+        "type" : "literal",
+        "value" : "0000106535"
+      },
+      "inception" : {
+        "datatype" : "http://www.w3.org/2001/XMLSchema#dateTime",
+        "type" : "literal",
+        "value" : "1900-01-01T00:00:00Z"
+      },
+      "itemLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Weyerhaeuser"
+      },
+      "ownerLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Weyerhaeuser Real Estate Company"
+      }
+    } ]
+  }
+}

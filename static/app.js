@@ -79,7 +79,49 @@ function addBorders() {
 const EMPTY = { type: "FeatureCollection", features: [] };
 const PARCEL_RED = "#e24b4a";
 
+const HOLDING_RED = "#f0a3a2";
+
+function addHoldingLayers() {
+  if (map.getSource("holdings")) return;
+  map.addSource("holdings", { type: "geojson", data: EMPTY });
+  map.addLayer({
+    id: "holdings-fill",
+    type: "fill",
+    source: "holdings",
+    paint: {
+      "fill-color": PARCEL_RED,
+      "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.28, 0.08],
+    },
+  });
+  map.addLayer({
+    id: "holdings-guess-line",
+    type: "line",
+    source: "holdings",
+    filter: ["==", ["get", "guess"], true],
+    layout: { "line-join": "round", "line-cap": "butt" },
+    paint: {
+      "line-color": ["case", ["boolean", ["feature-state", "hover"], false], PARCEL_RED, HOLDING_RED],
+      "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 1.6],
+      "line-dasharray": [2, 2],
+    },
+  });
+  map.addLayer({
+    id: "holdings-line",
+    type: "line",
+    source: "holdings",
+    filter: ["!=", ["get", "guess"], true],
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: {
+      "line-color": ["case", ["boolean", ["feature-state", "hover"], false], PARCEL_RED, HOLDING_RED],
+      "line-width": ["case", ["boolean", ["feature-state", "hover"], false], 3, 1.6],
+    },
+  });
+  map.on("mouseenter", "holdings-fill", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseleave", "holdings-fill", () => { map.getCanvas().style.cursor = ""; });
+}
+
 function addParcelLayers() {
+  addHoldingLayers();
   if (map.getSource("parcel")) return;
   map.addSource("parcel", { type: "geojson", data: EMPTY });
   map.addLayer({
@@ -164,6 +206,16 @@ function render(brief) {
       p.appendChild(a);
       block.appendChild(p);
     }
+    if (s.id === "holding" && brief.owner_page) {
+      const p = document.createElement("p");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "owner-link";
+      btn.textContent = "Who is this owner? Open the owner page.";
+      btn.addEventListener("click", () => openOwner(brief.lat, brief.lon, true));
+      p.appendChild(btn);
+      block.appendChild(p);
+    }
     if (s.source) {
       const src = document.createElement("p");
       src.className = "source";
@@ -198,18 +250,342 @@ async function readGround(lat, lon) {
   }
 }
 
-function pick(lngLat) {
-  const lat = lngLat.lat;
-  const lon = wrapLon(lngLat.lng);
+function placeMarker(lngLat) {
   if (!marker) {
     marker = new maplibregl.Marker({ color: "#1e4636" }).setLngLat(lngLat).addTo(map);
   } else {
     marker.setLngLat(lngLat);
   }
+}
+
+// A new click on the map leaves the owner page and reads the ground at that point.
+function pick(lngLat) {
+  const lat = lngLat.lat;
+  const lon = wrapLon(lngLat.lng);
+  placeMarker(lngLat);
+  leaveOwner();
+  setUrl(lat, lon, false);
   readGround(lat, lon);
 }
 
-map.on("click", (e) => pick(e.lngLat));
+map.on("click", (e) => {
+  if (owner && map.getLayer("holdings-fill")) {
+    const hit = map.queryRenderedFeatures(e.point, { layers: ["holdings-fill"] });
+    if (hit.length && owner.lots[hit[0].id]) {
+      showLot(owner.lots[hit[0].id]);
+      return;
+    }
+  }
+  pick(e.lngLat);
+});
+
+// ---------- the owner page ----------
+
+const briefView = document.getElementById("brief-view");
+const ownerView = document.getElementById("owner-view");
+const lotBar = document.getElementById("lot-bar");
+let owner = null; // {lat, lon, lots, ids, controller}
+let hovered = null;
+
+function setUrl(lat, lon, isOwner) {
+  const q = `?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}` + (isOwner ? "&owner" : "");
+  if (location.search !== q) history.pushState({ lat, lon, owner: isOwner }, "", "/" + q);
+}
+
+function clearHoldings() {
+  setHover(null);
+  const src = map.getSource("holdings");
+  if (src) src.setData(EMPTY);
+}
+
+function leaveOwner() {
+  if (owner && owner.controller) owner.controller.abort();
+  owner = null;
+  ownerView.hidden = true;
+  ownerView.replaceChildren();
+  lotBar.hidden = true;
+  briefView.hidden = false;
+  clearHoldings();
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+
+function fmtMoney(v) {
+  if (v === null || v === undefined) return "";
+  return "$" + Math.round(v).toLocaleString("en-US");
+}
+
+function fmtAcres(v) {
+  if (v === null || v === undefined) return "";
+  return v < 0.1 ? v.toFixed(2) : v.toFixed(1);
+}
+
+function linkEl(link) {
+  if (!/^https:\/\//.test(link.url)) return null;
+  const a = el("a", null, link.label);
+  a.href = link.url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+
+function setHover(i) {
+  if (!map.getSource("holdings")) return;
+  if (hovered !== null) map.setFeatureState({ source: "holdings", id: hovered }, { hover: false });
+  hovered = i;
+  if (i !== null) map.setFeatureState({ source: "holdings", id: i }, { hover: true });
+}
+
+function showHoldings(lots) {
+  const src = map.getSource("holdings");
+  if (!src) return;
+  const features = [];
+  lots.forEach((lot, i) => {
+    if (lot.shape && !lot.clicked) {
+      features.push({ type: "Feature", id: i, properties: { guess: !!lot.guess }, geometry: lot.shape });
+    }
+  });
+  src.setData({ type: "FeatureCollection", features });
+}
+
+function holdingsTable(lots, offset, withOwner, withWhy) {
+  const wrap = el("div", "holdings" + (withOwner ? " guess" : ""));
+  const table = el("table");
+  const head = el("tr");
+  const cols = withOwner ? ["Owner", "Parcel", "Acres", "Roll value"] : ["Parcel", "Acres", "Roll value", "Bought"];
+  if (withWhy) cols.push("Why");
+  for (const t of cols) head.appendChild(el("th", null, t));
+  const thead = el("thead");
+  thead.appendChild(head);
+  table.appendChild(thead);
+  const body = el("tbody");
+  lots.forEach((lot, n) => {
+    const i = offset + n;
+    const tr = el("tr", lot.clicked ? "clicked" : "");
+    tr.tabIndex = 0;
+    if (withOwner) tr.appendChild(el("td", null, lot.owner || ""));
+    tr.appendChild(el("td", null, (lot.parcel || "no number") + (lot.clicked ? " (clicked)" : "")));
+    tr.appendChild(el("td", "num", fmtAcres(lot.acres)));
+    tr.appendChild(el("td", "num", fmtMoney(lot.value)));
+    if (!withOwner) tr.appendChild(el("td", null, lot.date || ""));
+    if (withWhy) tr.appendChild(el("td", null, lot.why || ""));
+    tr.addEventListener("mouseenter", () => setHover(lot.clicked ? null : i));
+    tr.addEventListener("mouseleave", () => setHover(null));
+    tr.addEventListener("click", () => showLot(lot));
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        showLot(lot);
+      }
+    });
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  wrap.appendChild(table);
+  return wrap;
+}
+
+const ID_LABELS = { lei: "LEI", cik: "CIK", ein: "EIN", uei: "UEI" };
+
+function renderIds() {
+  const line = document.getElementById("owner-ids");
+  if (!line || !owner) return;
+  line.replaceChildren();
+  const keys = Object.keys(ID_LABELS).filter((k) => owner.ids[k]);
+  if (!keys.length) return;
+  line.appendChild(document.createTextNode("IDs: "));
+  keys.forEach((k, n) => {
+    if (n) line.appendChild(document.createTextNode(" · "));
+    const id = owner.ids[k];
+    const a = linkEl({ url: id.url, label: `${ID_LABELS[k]} ${id.value}` });
+    line.appendChild(a || document.createTextNode(`${ID_LABELS[k]} ${id.value}`));
+  });
+}
+
+function renderOwnerSection(block, s) {
+  block.className = "block " + s.status;
+  block.replaceChildren(el("h2", null, s.title));
+  for (const line of s.lines || []) block.appendChild(el("p", null, line));
+  if (s.holdings && s.holdings.lots && s.holdings.lots.length) {
+    const guess = ((s.holdings.shared_land || {}).lots || []).map((lot) => ({ ...lot, guess: true }));
+    owner.lots = s.holdings.lots.concat(guess);
+    block.appendChild(holdingsTable(s.holdings.lots, 0, false));
+    if (guess.length) {
+      const whys = new Set(guess.map((lot) => lot.why || "same address"));
+      const both = whys.size > 1;
+      const what = both
+        ? "land at the same mailing address or under a similar name"
+        : whys.has("similar name") ? "land under a similar name" : "land at the same mailing address";
+      block.appendChild(el("h3", null, `Maybe connected (a guess): ${what}`));
+      block.appendChild(holdingsTable(guess, s.holdings.lots.length, true, both));
+    }
+    showHoldings(owner.lots);
+  }
+  for (const link of s.links || []) {
+    const a = linkEl(link);
+    if (!a) continue;
+    const p = el("p");
+    p.appendChild(a);
+    block.appendChild(p);
+  }
+  if (s.possible && s.possible.length) {
+    const d = el("details", "possible");
+    d.appendChild(el("summary", null, "Possible matches, by name only"));
+    for (const item of s.possible) {
+      if (typeof item === "string") {
+        d.appendChild(el("p", null, item));
+        continue;
+      }
+      const p = el("p");
+      const a = item.url ? linkEl({ url: item.url, label: item.text }) : null;
+      p.appendChild(a || document.createTextNode(item.text || ""));
+      d.appendChild(p);
+    }
+    block.appendChild(d);
+  }
+  if (s.source) block.appendChild(el("p", "source", "Source: " + s.source));
+  if (s.ids) {
+    Object.assign(owner.ids, s.ids);
+    renderIds();
+  }
+  if (s.registered) {
+    const reg = document.getElementById("owner-registered");
+    if (reg) reg.textContent = " · " + s.registered;
+  }
+}
+
+async function openOwner(lat, lon, push) {
+  if (owner && owner.controller) owner.controller.abort();
+  const controller = new AbortController();
+  owner = { lat, lon, lots: [], ids: {}, controller };
+  if (push) setUrl(lat, lon, true);
+  briefView.hidden = true;
+  lotBar.hidden = true;
+  ownerView.hidden = false;
+  ownerView.replaceChildren();
+  clearHoldings();
+  const back = el("button", "back", "← Back to the brief");
+  back.type = "button";
+  back.addEventListener("click", () => backToBrief());
+  const bar = el("p", "back-bar");
+  bar.appendChild(back);
+  ownerView.appendChild(bar);
+  const status = el("p", "status", "Finding the owner of record at this point.");
+  ownerView.appendChild(status);
+  let head;
+  try {
+    const res = await fetch(`/api/owner?lat=${lat}&lon=${lon}`, { signal: controller.signal });
+    head = await res.json();
+    if (!res.ok) throw new Error(head.error || "status " + res.status);
+  } catch (err) {
+    if (err.name === "AbortError") return;
+    status.className = "status failed";
+    status.textContent = err.message && !/^status/.test(err.message) ? err.message : "The owner page did not come back.";
+    return;
+  }
+  status.remove();
+  ownerView.appendChild(el("h2", "owner-name", head.name));
+  ownerView.appendChild(el("p", "owner-as", head.written
+    ? `one of the owners in "${head.written}", as the ${head.file} file writes it. The other owners are trusts.`
+    : `as the ${head.file} file writes it`));
+  const meta = el("p", "owner-meta");
+  meta.appendChild(el("span", null, head.kind_text));
+  meta.appendChild(el("span", null, "")).id = "owner-registered";
+  ownerView.appendChild(meta);
+  ownerView.appendChild(el("p", "owner-ids")).id = "owner-ids";
+  const blocks = {};
+  for (const s of head.sections) {
+    const block = el("section", "block loading");
+    block.appendChild(el("h2", null, s.title));
+    block.appendChild(el("p", "status", "Asking the sources."));
+    ownerView.appendChild(block);
+    blocks[s.id] = block;
+  }
+  await Promise.all(head.sections.map(async (s) => {
+    try {
+      const res = await fetch(`/api/owner/${s.id}?lat=${lat}&lon=${lon}`, { signal: controller.signal });
+      if (!res.ok) throw new Error("status " + res.status);
+      const data = await res.json();
+      if (owner && owner.controller === controller) renderOwnerSection(blocks[s.id], data);
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      renderOwnerSection(blocks[s.id], { title: s.title, status: "error", lines: ["This part of the page did not come back."] });
+    }
+  }));
+}
+
+function backToBrief() {
+  const lat = owner ? owner.lat : null;
+  const lon = owner ? owner.lon : null;
+  leaveOwner();
+  if (lat === null) return;
+  setUrl(lat, lon, false);
+  const here = coordsEl.textContent === `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+  if (!here) {
+    placeMarker(new maplibregl.LngLat(lon, lat));
+    readGround(lat, lon);
+  }
+}
+
+// A lot from the owner's list: zoom to it and show its own brief, with a way back to the owner.
+function showLot(lot) {
+  if (!owner || !lot.point) return;
+  const [lon, lat] = lot.point;
+  ownerView.hidden = true;
+  briefView.hidden = false;
+  lotBar.hidden = false;
+  setHover(null);
+  placeMarker(new maplibregl.LngLat(lon, lat));
+  if (lot.shape) {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.fitBounds(shapeBounds(lot.shape), { padding: 80, maxZoom: 17, duration: reduce ? 0 : 600 });
+  }
+  readGround(lat, lon);
+}
+
+document.getElementById("back-to-owner").addEventListener("click", () => {
+  if (!owner) return;
+  lotBar.hidden = true;
+  briefView.hidden = true;
+  ownerView.hidden = false;
+  if (controller) controller.abort();
+  placeMarker(new maplibregl.LngLat(owner.lon, owner.lat));
+  const clicked = owner.lots.find((l) => l.clicked);
+  const src = map.getSource("parcel");
+  if (src && clicked && clicked.shape) {
+    map.setPaintProperty("parcel-halo", "line-dasharray", undefined);
+    map.setPaintProperty("parcel-line", "line-dasharray", undefined);
+    src.setData({ type: "Feature", properties: {}, geometry: clicked.shape });
+  } else {
+    clearParcel();
+  }
+  showHoldings(owner.lots);
+});
+
+function fromUrl() {
+  const q = new URLSearchParams(location.search);
+  const lat = parseFloat(q.get("lat"));
+  const lon = parseFloat(q.get("lon"));
+  if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    leaveOwner();
+    return false;
+  }
+  const lngLat = new maplibregl.LngLat(lon, lat);
+  placeMarker(lngLat);
+  map.jumpTo({ center: lngLat, zoom: Math.max(map.getZoom(), 14) });
+  readGround(lat, lon);
+  if (q.has("owner")) openOwner(lat, lon, false);
+  else leaveOwner();
+  return true;
+}
+
+window.addEventListener("popstate", () => fromUrl());
+map.once("load", () => fromUrl());
 
 const searchForm = document.getElementById("search-form");
 const searchInput = document.getElementById("search-input");

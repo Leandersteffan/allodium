@@ -1,0 +1,250 @@
+{
+ "metadata": {
+  "skip": 0,
+  "select": "disasterNumber, applicantId, federalShareObligated, declarationDate, incidentType, stateAbbreviation",
+  "rundate": "2026-12-18T09:32:32.851Z",
+  "top": 1000,
+  "filter": "applicantId eq '063-99063-00' and stateAbbreviation eq 'MT'",
+  "format": "json",
+  "metadata": true,
+  "orderby": "",
+  "entityname": "PublicAssistanceFundedProjectsDetails",
+  "version": "v2",
+  "url": "/api/open/v2/PublicAssistanceFundedProjectsDetails?$filter=applicantId+eq+%27063-99063-00%27+and+stateAbbreviation+eq+%27MT%27&$select=disasterNumber%2capplicantId%2cfederalShareObligated%2cdeclarationDate%2cincidentType%2cstateAbbreviation&$top=1000",
+  "count": 0
+ },
+ "PublicAssistanceFundedProjectsDetails": [
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 320134.65,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 1385,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 37421.9,
+   "declarationDate": "2001-07-07T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 8761.09,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 315557.28,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 65557.29,
+   "declarationDate": "2024-08-23T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 216121.91,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4405,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 4653.49,
+   "declarationDate": "2018-10-31T00:00:00.000Z",
+   "incidentType": "Flood",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4405,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 80762.93,
+   "declarationDate": "2018-10-31T00:00:00.000Z",
+   "incidentType": "Flood",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4405,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 3113.29,
+   "declarationDate": "2018-10-31T00:00:00.000Z",
+   "incidentType": "Flood",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 403497.33,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 715543.97,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 383123.43,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 286158.74,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 2084118.33,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4405,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 237635.3,
+   "declarationDate": "2018-10-31T00:00:00.000Z",
+   "incidentType": "Flood",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 300404.24,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 5768.79,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 42150.22,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 26227.46,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 326298.26,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 279702.28,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 1385,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 2669.25,
+   "declarationDate": "2001-07-07T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4405,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 10463.65,
+   "declarationDate": "2018-10-31T00:00:00.000Z",
+   "incidentType": "Flood",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 66346.86,
+   "declarationDate": "2020-03-31T00:00:00.000Z",
+   "incidentType": "Biological",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 1385,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 13812,
+   "declarationDate": "2001-07-07T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 11586.1,
+   "declarationDate": "2024-08-23T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 19200.84,
+   "declarationDate": "2024-08-23T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 124554.16,
+   "declarationDate": "2024-08-23T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-99063-00",
+   "federalShareObligated": 828018.36,
+   "declarationDate": "2024-08-23T00:00:00.000Z",
+   "incidentType": "Severe Storm(s)",
+   "stateAbbreviation": "MT"
+  }
+ ]
+}

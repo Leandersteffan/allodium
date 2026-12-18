@@ -1,0 +1,19 @@
+{
+ "q0": {
+  "result": [
+   {
+    "id": "81057898",
+    "name": "33663 Weyerhaeuser Way S; CH-IC32; Federal Way WA  98003; United States of America",
+    "description": "Address node extracted from the Paradise Papers - Appleby data.",
+    "match": false,
+    "score": 24.35897435897436,
+    "types": [
+     {
+      "id": "https://offshoreleaks.icij.org/schema/oldb/address",
+      "name": "Address"
+     }
+    ]
+   }
+  ]
+ }
+}

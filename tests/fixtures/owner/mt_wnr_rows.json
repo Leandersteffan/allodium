@@ -1,0 +1,365 @@
+{
+ "displayFieldName": "CountyName",
+ "fieldAliases": {
+  "PARCELID": "PARCELID",
+  "CountyName": "CountyName",
+  "OwnerName": "OwnerName",
+  "GISAcres": "GISAcres",
+  "PropType": "PropType",
+  "LegalDescriptionShort": "LegalDescriptionShort",
+  "TotalValue": "TotalValue",
+  "TotalLandValue": "TotalLandValue",
+  "TotalBuildingValue": "TotalBuildingValue",
+  "TaxYear": "TaxYear",
+  "OwnerAddress1": "OwnerAddress1",
+  "OwnerCity": "OwnerCity",
+  "OwnerState": "OwnerState"
+ },
+ "geometryType": "esriGeometryPolygon",
+ "spatialReference": {
+  "wkid": 4326,
+  "latestWkid": 4326
+ },
+ "fields": [
+  {
+   "name": "PARCELID",
+   "type": "esriFieldTypeString",
+   "alias": "PARCELID",
+   "length": 17
+  },
+  {
+   "name": "CountyName",
+   "type": "esriFieldTypeString",
+   "alias": "CountyName",
+   "length": 32
+  },
+  {
+   "name": "OwnerName",
+   "type": "esriFieldTypeString",
+   "alias": "OwnerName",
+   "length": 167
+  },
+  {
+   "name": "GISAcres",
+   "type": "esriFieldTypeDouble",
+   "alias": "GISAcres"
+  },
+  {
+   "name": "PropType",
+   "type": "esriFieldTypeString",
+   "alias": "PropType",
+   "length": 60
+  },
+  {
+   "name": "LegalDescriptionShort",
+   "type": "esriFieldTypeString",
+   "alias": "LegalDescriptionShort",
+   "length": 160
+  },
+  {
+   "name": "TotalValue",
+   "type": "esriFieldTypeInteger",
+   "alias": "TotalValue"
+  },
+  {
+   "name": "TotalLandValue",
+   "type": "esriFieldTypeInteger",
+   "alias": "TotalLandValue"
+  },
+  {
+   "name": "TotalBuildingValue",
+   "type": "esriFieldTypeInteger",
+   "alias": "TotalBuildingValue"
+  },
+  {
+   "name": "TaxYear",
+   "type": "esriFieldTypeInteger",
+   "alias": "TaxYear"
+  },
+  {
+   "name": "OwnerAddress1",
+   "type": "esriFieldTypeString",
+   "alias": "OwnerAddress1",
+   "length": 64
+  },
+  {
+   "name": "OwnerCity",
+   "type": "esriFieldTypeString",
+   "alias": "OwnerCity",
+   "length": 40
+  },
+  {
+   "name": "OwnerState",
+   "type": "esriFieldTypeString",
+   "alias": "OwnerState",
+   "length": 2
+  }
+ ],
+ "features": [
+  {
+   "attributes": {
+    "PARCELID": "07407832105200000",
+    "CountyName": "Flathead",
+    "OwnerName": "WEYERHAEUSER NR COMPANY",
+    "GISAcres": 12.90341983,
+    "PropType": "Industrial Property",
+    "LegalDescriptionShort": "S32, T29 N, R21 W, TR 3ADKAB IN SE4NE4",
+    "TotalValue": 103276,
+    "TotalLandValue": 103276,
+    "TotalBuildingValue": 0,
+    "TaxYear": 2026,
+    "OwnerAddress1": "220 OCCIDENTAL AVE S",
+    "OwnerCity": "SEATTLE",
+    "OwnerState": "WA"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       -114.28706,
+       48.236627
+      ],
+      [
+       -114.287024,
+       48.234008
+      ],
+      [
+       -114.287458,
+       48.233141
+      ],
+      [
+       -114.289236,
+       48.233138
+      ],
+      [
+       -114.289232,
+       48.233627
+      ],
+      [
+       -114.289067,
+       48.233624
+      ],
+      [
+       -114.289018,
+       48.233588
+      ],
+      [
+       -114.288915,
+       48.233573
+      ],
+      [
+       -114.28882,
+       48.23358
+      ],
+      [
+       -114.288743,
+       48.233625
+      ],
+      [
+       -114.288717,
+       48.233675
+      ],
+      [
+       -114.288718,
+       48.233742
+      ],
+      [
+       -114.288774,
+       48.233809
+      ],
+      [
+       -114.28885,
+       48.233842
+      ],
+      [
+       -114.288952,
+       48.233849
+      ],
+      [
+       -114.28909,
+       48.233801
+      ],
+      [
+       -114.289087,
+       48.234324
+      ],
+      [
+       -114.289013,
+       48.234325
+      ],
+      [
+       -114.289011,
+       48.235282
+      ],
+      [
+       -114.288828,
+       48.235287
+      ],
+      [
+       -114.289019,
+       48.235904
+      ],
+      [
+       -114.288797,
+       48.235932
+      ],
+      [
+       -114.288652,
+       48.235928
+      ],
+      [
+       -114.288526,
+       48.235832
+      ],
+      [
+       -114.28845,
+       48.235803
+      ],
+      [
+       -114.288369,
+       48.235814
+      ],
+      [
+       -114.288303,
+       48.235863
+      ],
+      [
+       -114.288277,
+       48.23591
+      ],
+      [
+       -114.28827,
+       48.235992
+      ],
+      [
+       -114.288303,
+       48.236066
+      ],
+      [
+       -114.288344,
+       48.236103
+      ],
+      [
+       -114.288395,
+       48.236123
+      ],
+      [
+       -114.288502,
+       48.23613
+      ],
+      [
+       -114.288616,
+       48.236091
+      ],
+      [
+       -114.288497,
+       48.236625
+      ],
+      [
+       -114.28706,
+       48.236627
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "PARCELID": "07407832403010000",
+    "CountyName": "Flathead",
+    "OwnerName": "WEYERHAEUSER NR COMPANY",
+    "GISAcres": 27.53147573,
+    "PropType": "Industrial Property",
+    "LegalDescriptionShort": "S32, T29 N, R21 W, 13899-, PARCEL N/A, TR 3J IN W2NESE TR 3G IN NESE",
+    "TotalValue": 755352,
+    "TotalLandValue": 221872,
+    "TotalBuildingValue": 533480,
+    "TaxYear": 2026,
+    "OwnerAddress1": "220 OCCIDENTAL AVE S",
+    "OwnerCity": "SEATTLE",
+    "OwnerState": "WA"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       -114.290588,
+       48.233137
+      ],
+      [
+       -114.287458,
+       48.233141
+      ],
+      [
+       -114.288059,
+       48.231937
+      ],
+      [
+       -114.286991,
+       48.23169
+      ],
+      [
+       -114.286962,
+       48.229521
+      ],
+      [
+       -114.290986,
+       48.229515
+      ],
+      [
+       -114.291002,
+       48.232059
+      ],
+      [
+       -114.291034,
+       48.233136
+      ],
+      [
+       -114.290588,
+       48.233137
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "PARCELID": "07407832403150000",
+    "CountyName": "Flathead",
+    "OwnerName": "WEYERHAEUSER NR COMPANY",
+    "GISAcres": 2.51607021,
+    "PropType": "Industrial Property",
+    "LegalDescriptionShort": "S32, T29 N, R21 W, 13899, PARCEL N/A, TR 3E IN E2E2 (MUST SELL W/TR 3BA IN 33)",
+    "TotalValue": 23021,
+    "TotalLandValue": 23021,
+    "TotalBuildingValue": 0,
+    "TaxYear": 2026,
+    "OwnerAddress1": "220 OCCIDENTAL AVE S",
+    "OwnerCity": "SEATTLE",
+    "OwnerState": "WA"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       -114.286991,
+       48.231695
+      ],
+      [
+       -114.288059,
+       48.231937
+      ],
+      [
+       -114.287024,
+       48.234008
+      ],
+      [
+       -114.286991,
+       48.231695
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

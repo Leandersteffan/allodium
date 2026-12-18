@@ -28,10 +28,14 @@
         <h1>Allodium</h1>
         <p class="tagline">A briefing on the ground.</p>
       </header>
-      <p id="coords" class="coords"></p>
-      <p id="status" class="status">Click the map to read the ground.</p>
-      <p id="headline" class="headline"></p>
-      <div id="sections"></div>
+      <div id="brief-view">
+        <p id="lot-bar" class="back-bar" hidden><button type="button" id="back-to-owner" class="back">← Back to the owner</button></p>
+        <p id="coords" class="coords"></p>
+        <p id="status" class="status">Click the map to read the ground.</p>
+        <p id="headline" class="headline"></p>
+        <div id="sections"></div>
+      </div>
+      <div id="owner-view" hidden></div>
     </aside>
   </div>
   <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>

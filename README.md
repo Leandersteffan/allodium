@@ -38,6 +38,20 @@ Ten sections. Each names its source. If a service does not answer, that section 
 - Power: the nearest mapped power line.
 - Getting there: the nearest mapped road, plus the elevation and the slope.
 
+## The owner page
+
+When the owner of record is a company, a nonprofit, a trust that names no person, or a government, "Who holds it" links to an owner page. It replaces the sidebar, and its address (`/?lat=…&lon=…&owner`) can be reloaded and shared. The page takes the point you clicked, not a name: the server asks the parcel files at that point again and uses the owner it finds there. A person or a family trust gets no page.
+
+- Land it holds in this file: the other parcels under the same name in the file that answered the click, with parcel number, acres, roll value and purchase date, and their outlines on the map. A row or an outline opens that lot's own brief. Spellings that differ only by a company form or a note in parentheses are listed apart and not added to the totals. Other organisations in the file that share its mailing address are named; the address itself is never shown, and a registered agent's office links nothing. Other organisations whose names start with the same unusual word (YP EIGHT LLC and YP PTARMIGAN LLC) are named too, as a guess by name only; a word that many names in the file start with links nothing. The land of both groups is listed apart, drawn dashed, and never added to the totals.
+- Registration: the open registries of New York, Colorado, Oregon, Connecticut, Texas and Pennsylvania, then GLEIF, then Wikidata through the LEI. Officers appear as the registry lists them, title and name.
+- Who is behind it: GLEIF parents or GLEIF's stated reason for none, UCC filings in Colorado, Connecticut and Oregon, other organisations at the same registry address, an exact name in the ICIJ Offshore Leaks, and the organisations that file with the SEC from its tax-bill address (many filers there usually mean an accountant or manager that takes mail for clients). When none of these answer, the page says why owners are not public.
+- Money: the latest 990 for a nonprofit (via ProPublica), federal money from USAspending, and the roll value of the land listed.
+- What it does: EPA facilities and penalties, federal lobbying, and federal political donations by the organisation or a committee named after it (FEC; people who give are never listed). Court cases that name it come from CourtListener when the site has a token; they are always possible matches. For a government, FEMA public assistance.
+
+A match counts only when the names are equal after punctuation, THE, and spellings such as L.L.C. and LLC are set aside, and the source's state agrees with the roll's mailing state. A match on the name alone goes under "Possible matches". Each source has its own timeout, a one-day cache and a rate limit, and says "This source is busy" when its quota is used up.
+
+All SEC lookups (annual reports, subsidiaries, Form D, and the other filers at the tax-bill address) need your email address, because the SEC turns away automated tools that send no contact. Without it they stay off and the page says so; see "Your settings" under "Run it". `ALLODIUM_FEC_KEY` (a free api.data.gov key; without it the shared `DEMO_KEY`, a few searches an hour) and `ALLODIUM_COURTLISTENER_TOKEN` (a free CourtListener account) are optional. `ALLODIUM_PERSON_PAGES=1` turns on a page for a person or a family trust on your own copy, with only the land they hold in the file that answered.
+
 ## Where the holder is connected
 
 Montana, North Carolina, New York, Connecticut, Massachusetts, Wisconsin, Vermont, Florida, Ohio, Arkansas, Texas, Tennessee, West Virginia, and Mississippi name an owner statewide when the file has one. Wisconsin says so when a county withholds the name. Vermont says so when a parcel is not matched to the town grand list. The Tennessee state file leaves out nine counties, among them Davidson, Shelby, Knox, and Hamilton. Minnesota names an owner only in the 60 of 87 counties that publish open parcel data, and a click elsewhere in the state finds no parcel. West Virginia names the owner and carries no values. The Mississippi file is the August 2024 compilation of county files by MARIS and MDEQ, in a west and an east layer. It is a snapshot, not the live roll, and some counties are thin or missing.
@@ -120,9 +134,19 @@ python3 -m venv .venv
 
 Then open http://127.0.0.1:8766. Port 8765 is often already taken, which is why this project uses 8766.
 
+### Your settings
+
+Copy `.env.example` to `.env` in the project folder. Git never uploads `.env`, so what you put there stays on your computer.
+
+```
+cp .env.example .env
+```
+
+**Needed for the SEC lookups:** put your own email address after `ALLODIUM_SEC_CONTACT=`, for example `ALLODIUM_SEC_CONTACT=you@example.org`. The SEC asks every automated tool for a contact and refuses the ones without it. If you leave it blank, the owner page makes no SEC lookups and says so. The other settings in the file are optional. Restart the server after changing `.env`.
+
 ## Tests
 
-The tests cover the check that decides whether an owner of record is a government holder, the order in which county and statewide files are asked, the fall-through from a county file to the statewide one, the choice of a parcel from a box answer, and the label on a Washington county page link. They do not touch the network. They need pytest, which is not in `requirements.txt` because the site does not use it:
+The tests cover the owner page on recorded answers (the owner-kind check, the land list, each registry and money source, and the rule that the API takes a point and never a name), the check that decides whether an owner of record is a government holder, the order in which county and statewide files are asked, the fall-through from a county file to the statewide one, the choice of a parcel from a box answer, and the label on a Washington county page link. They do not touch the network. They need pytest, which is not in `requirements.txt` because the site does not use it:
 
 ```
 .venv/bin/python -m pip install pytest
