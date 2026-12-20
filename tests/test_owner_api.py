@@ -14,7 +14,7 @@ CA = brief.SERVICE_BY_ID["california"]
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     owner_net.reset()
-    monkeypatch.delenv("ALLODIUM_PERSON_PAGES", raising=False)
+    monkeypatch.setenv("ALLODIUM_PERSON_PAGES", "0")
     monkeypatch.delenv("ALLODIUM_SEC_CONTACT", raising=False)
     yield
     owner_net.reset()
@@ -149,6 +149,7 @@ def test_env_file_is_read_without_overriding_the_environment(tmp_path, monkeypat
     env = tmp_path / ".env"
     env.write_text("# local\nALLODIUM_PERSON_PAGES=1\nALLODIUM_SEC_CONTACT='x'\n")
     monkeypatch.setenv("ALLODIUM_SEC_CONTACT", "kept")
+    monkeypatch.delenv("ALLODIUM_PERSON_PAGES", raising=False)
     main.load_env(env)
     import os
     assert os.environ["ALLODIUM_PERSON_PAGES"] == "1"
@@ -178,3 +179,11 @@ def test_trusts_and_a_company_together_open_the_companys_page(monkeypatch):
     assert body["name"] == "EXAMPLE PARTNERS LLP" and body["kind"] == "company" and body["written"] == joint
     assert api.get("/api/owner/land", params={"lat": 47.1, "lon": -104.6}).status_code == 200
     assert seen == [joint]   # the land search keeps the whole name as the file writes it
+
+
+def test_person_pages_are_on_when_the_setting_is_missing(monkeypatch):
+    from app.owner import person_pages
+    monkeypatch.delenv("ALLODIUM_PERSON_PAGES", raising=False)
+    assert person_pages() is True
+    monkeypatch.setenv("ALLODIUM_PERSON_PAGES", "0")
+    assert person_pages() is False

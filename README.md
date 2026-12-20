@@ -50,7 +50,7 @@ When the owner of record is a company, a nonprofit, a trust that names no person
 
 A match counts only when the names are equal after punctuation, THE, and spellings such as L.L.C. and LLC are set aside, and the source's state agrees with the roll's mailing state. A match on the name alone goes under "Possible matches". Each source has its own timeout, a one-day cache and a rate limit, and says "This source is busy" when its quota is used up.
 
-All SEC lookups (annual reports, subsidiaries, Form D, and the other filers at the tax-bill address) need your email address, because the SEC turns away automated tools that send no contact. Without it they stay off and the page says so; see "Your settings" under "Run it". `ALLODIUM_FEC_KEY` (a free api.data.gov key; without it the shared `DEMO_KEY`, a few searches an hour) and `ALLODIUM_COURTLISTENER_TOKEN` (a free CourtListener account) are optional. `ALLODIUM_PERSON_PAGES=1` turns on a page for a person or a family trust on your own copy, with only the land they hold in the file that answered.
+All SEC lookups (annual reports, subsidiaries, Form D, and the other filers at the tax-bill address) need your email address, because the SEC turns away automated tools that send no contact. Without it they stay off and the page says so; see "Your settings" under "Run it". `ALLODIUM_FEC_KEY` (a free api.data.gov key; without it the shared `DEMO_KEY`, a few searches an hour) and `ALLODIUM_COURTLISTENER_TOKEN` (a free CourtListener account) are optional. A person or a family trust gets a page too, with only the land they hold in the file that answered; `ALLODIUM_PERSON_PAGES=0` turns those pages off.
 
 ## Where the holder is connected
 

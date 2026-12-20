@@ -1,6 +1,6 @@
 """The owner page. It takes a map point, never a name: the point is asked of the parcel files exactly as the brief
-asks them, and the owner of record there is the one the page is about. A person or a family trust gets no page
-unless ALLODIUM_PERSON_PAGES=1, and then only the land they hold in the file that answered."""
+asks them, and the owner of record there is the one the page is about. A person or a family trust gets a page
+with only the land they hold in the file that answered; ALLODIUM_PERSON_PAGES=0 turns those pages off."""
 
 import os
 import re
@@ -41,7 +41,8 @@ KIND_TEXT = {
 
 
 def person_pages():
-    return os.environ.get("ALLODIUM_PERSON_PAGES", "").strip() == "1"
+    """On unless the local setting turns it off with ALLODIUM_PERSON_PAGES=0."""
+    return os.environ.get("ALLODIUM_PERSON_PAGES", "").strip() != "0"
 
 
 @dataclass
