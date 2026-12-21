@@ -157,6 +157,58 @@ section.block p { margin: 0 0 6px; }
 section.block p.source { margin: 8px 0 0; font-size: 0.8rem; color: var(--quiet); }
 section.block.error h2::after { content: " (no answer)"; color: #8a2f1c; font-size: 0.8rem; }
 
+section.block.busy h2::after { content: " (busy)"; color: #8a5a1c; font-size: 0.8rem; }
+section.block.loading .status { margin: 0; }
+
+.back-bar { margin: 0 0 12px; }
+.back, .owner-link, .retry {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--pine);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.back:hover, .owner-link:hover, .retry:hover { text-decoration: underline; }
+.name-search { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.name-search:hover { color: var(--pine); }
+.owner-name-link { font: inherit; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.back:focus-visible, .owner-link:focus-visible, .retry:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+
+.owner-name {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
+  font-size: 1.3rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.owner-as, .owner-meta, .owner-ids { margin: 0 0 4px; color: var(--quiet); font-size: 0.9rem; }
+.owner-ids { margin-bottom: 12px; overflow-wrap: anywhere; }
+
+.holdings { max-height: 320px; overflow: auto; margin: 8px 0; border: 1px solid var(--hairline); border-radius: 4px; }
+.holdings table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.holdings th {
+  position: sticky;
+  top: 0;
+  padding: 4px 6px;
+  text-align: left;
+  font-weight: 600;
+  background: #e8e1d3;
+}
+.holdings td { padding: 3px 6px; border-top: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.holdings td.num, .holdings th:nth-child(2), .holdings th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.holdings tbody tr { cursor: pointer; }
+.holdings tbody tr:hover, .holdings tbody tr:focus-visible { background: #f6dcdb; outline: none; }
+.holdings tr.clicked td:first-child { color: #b23a39; font-weight: 600; }
+
+.block h3 { font-size: 0.95rem; margin: 14px 0 4px; color: var(--quiet); font-weight: 600; }
+.holdings.guess { border-style: dashed; }
+details.possible { margin: 6px 0; }
+details.possible summary { cursor: pointer; color: var(--quiet); }
+
 .maplibregl-ctrl-attrib { font-size: 11px; }
 
 @media (max-width: 800px) {
@@ -171,3 +223,4 @@ section.block.error h2::after { content: " (no answer)"; color: #8a2f1c; font-si
     border-top: 1px solid var(--hairline);
   }
 }
+.copied { color: var(--quiet); font-size: 0.85rem; }

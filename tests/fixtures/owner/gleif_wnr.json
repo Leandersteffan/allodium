@@ -1,0 +1,163 @@
+{
+ "meta": {
+  "goldenCopy": {
+   "publishDate": "2026-12-18T00:00:00Z"
+  },
+  "pagination": {
+   "currentPage": 1,
+   "perPage": 15,
+   "from": 1,
+   "to": 1,
+   "total": 1,
+   "lastPage": 1
+  }
+ },
+ "links": {
+  "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=WEYERHAEUSER+NR+COMPANY&page%5Bnumber%5D=1&page%5Bsize%5D=15",
+  "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=WEYERHAEUSER+NR+COMPANY&page%5Bnumber%5D=1&page%5Bsize%5D=15"
+ },
+ "data": [
+  {
+   "type": "lei-records",
+   "id": "G3VLLZM2CFXAWBULNP79",
+   "attributes": {
+    "lei": "G3VLLZM2CFXAWBULNP79",
+    "entity": {
+     "legalName": {
+      "name": "WEYERHAEUSER NR COMPANY",
+      "language": "en"
+     },
+     "otherNames": [],
+     "transliteratedOtherNames": [],
+     "legalAddress": {
+      "language": "en",
+      "addressLines": [
+       "C/O CORPORATION SERVICE COMPANY",
+       "300 DESCHUTES WAY SW",
+       "STE 208",
+       "MC-CSC1"
+      ],
+      "addressNumber": null,
+      "addressNumberWithinBuilding": null,
+      "mailRouting": null,
+      "city": "TUMWATER",
+      "region": "US-WA",
+      "country": "US",
+      "postalCode": "98501"
+     },
+     "headquartersAddress": {
+      "language": "en",
+      "addressLines": [
+       "220 OCCIDENTAL AVE S"
+      ],
+      "addressNumber": null,
+      "addressNumberWithinBuilding": null,
+      "mailRouting": null,
+      "city": "SEATTLE",
+      "region": "US-WA",
+      "country": "US",
+      "postalCode": "98104"
+     },
+     "registeredAt": {
+      "id": "RA000641",
+      "other": null
+     },
+     "registeredAs": "602 865 829",
+     "jurisdiction": "US-WA",
+     "category": "GENERAL",
+     "legalForm": {
+      "id": "NHYA",
+      "other": null
+     },
+     "associatedEntity": {
+      "lei": null,
+      "name": null
+     },
+     "status": "ACTIVE",
+     "expiration": {
+      "date": null,
+      "reason": null
+     },
+     "successorEntity": {
+      "lei": null,
+      "name": null
+     },
+     "successorEntities": [],
+     "creationDate": "2008-09-24T00:00:00Z",
+     "subCategory": null,
+     "otherAddresses": [],
+     "eventGroups": [
+      {
+       "groupType": "STANDALONE",
+       "events": [
+        {
+         "validationDocuments": "REGULATORY_FILING",
+         "effectiveDate": "2017-01-01T00:00:00Z",
+         "recordedDate": "2024-11-20T20:49:48Z",
+         "type": "CHANGE_HQ_ADDRESS",
+         "status": "COMPLETED"
+        }
+       ]
+      }
+     ]
+    },
+    "registration": {
+     "initialRegistrationDate": "2012-11-14T22:57:00Z",
+     "lastUpdateDate": "2026-10-27T14:54:16Z",
+     "status": "ISSUED",
+     "nextRenewalDate": "2027-11-22T11:32:56Z",
+     "managingLou": "5493001KJTIIGC8Y1R12",
+     "corroborationLevel": "FULLY_CORROBORATED",
+     "validatedAt": {
+      "id": "RA000641",
+      "other": null
+     },
+     "validatedAs": "602 865 829",
+     "otherValidationAuthorities": []
+    },
+    "bic": null,
+    "mic": null,
+    "ocid": "us_wa/602865829",
+    "qcc": null,
+    "gem": null,
+    "permid": "5000052729",
+    "openSupplyHub": null,
+    "spglobal": [
+     "104483025"
+    ],
+    "conformityFlag": "NON_CONFORMING"
+   },
+   "relationships": {
+    "managing-lou": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/G3VLLZM2CFXAWBULNP79/managing-lou"
+     }
+    },
+    "lei-issuer": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/G3VLLZM2CFXAWBULNP79/lei-issuer"
+     }
+    },
+    "field-modifications": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/G3VLLZM2CFXAWBULNP79/field-modifications"
+     }
+    },
+    "direct-parent": {
+     "links": {
+      "relationship-record": "https://api.gleif.org/api/v1/lei-records/G3VLLZM2CFXAWBULNP79/direct-parent-relationship",
+      "lei-record": "https://api.gleif.org/api/v1/lei-records/G3VLLZM2CFXAWBULNP79/direct-parent"
+     }
+    },
+    "ultimate-parent": {
+     "links": {
+      "reporting-exception": "https://api.gleif.org/api/v1/lei-records/G3VLLZM2CFXAWBULNP79/ultimate-parent-reporting-exception"
+     }
+    }
+   },
+   "links": {
+    "self": "https://api.gleif.org/api/v1/lei-records/G3VLLZM2CFXAWBULNP79"
+   }
+  }
+ ]
+}

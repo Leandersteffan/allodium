@@ -1,0 +1,21 @@
+[
+ {
+  "entityid": "20081533222",
+  "entityname": "Weyerhaeuser NR Company",
+  "principaladdress1": "220 Occidental Ave S.",
+  "principalcity": "Seattle",
+  "principalstate": "WA",
+  "principalzipcode": "98104",
+  "principalcountry": "US",
+  "entitystatus": "Good Standing",
+  "jurisdictonofformation": "WASHINGTON",
+  "entitytype": "FPC",
+  "agentorganizationname": "CORPORATION SERVICE COMPANY",
+  "agentprincipaladdress1": "1900 W Littleton Blvd",
+  "agentprincipalcity": "Littleton",
+  "agentprincipalstate": "CO",
+  "agentprincipalzipcode": "80120",
+  "agentprincipalcountry": "US",
+  "entityformdate": "2008-10-06T00:00:00.000"
+ }
+]

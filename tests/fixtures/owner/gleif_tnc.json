@@ -1,0 +1,313 @@
+{
+ "meta": {
+  "goldenCopy": {
+   "publishDate": "2026-12-18T00:00:00Z"
+  },
+  "pagination": {
+   "currentPage": 1,
+   "perPage": 15,
+   "from": 1,
+   "to": 2,
+   "total": 2,
+   "lastPage": 1
+  }
+ },
+ "links": {
+  "first": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=THE+NATURE+CONSERVANCY&page%5Bnumber%5D=1&page%5Bsize%5D=15",
+  "last": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalName%5D=THE+NATURE+CONSERVANCY&page%5Bnumber%5D=1&page%5Bsize%5D=15"
+ },
+ "data": [
+  {
+   "type": "lei-records",
+   "id": "549300GJ1IZME7V1JJ28",
+   "attributes": {
+    "lei": "549300GJ1IZME7V1JJ28",
+    "entity": {
+     "legalName": {
+      "name": "NATURE CONSERVANCY (THE)",
+      "language": "en"
+     },
+     "otherNames": [],
+     "transliteratedOtherNames": [],
+     "legalAddress": {
+      "language": "en",
+      "addressLines": [
+       "1015 15th Street NW, Suite 1000"
+      ],
+      "addressNumber": null,
+      "addressNumberWithinBuilding": null,
+      "mailRouting": "c/o NATIONAL REGISTERED AGENTS INC.",
+      "city": "Washington",
+      "region": "US-DC",
+      "country": "US",
+      "postalCode": "20005"
+     },
+     "headquartersAddress": {
+      "language": "en",
+      "addressLines": [
+       "4245 NORTH FAIRFAX DRIVE"
+      ],
+      "addressNumber": null,
+      "addressNumberWithinBuilding": null,
+      "mailRouting": null,
+      "city": "ARLINGTON",
+      "region": "US-VA",
+      "country": "US",
+      "postalCode": "22203"
+     },
+     "registeredAt": {
+      "id": "RA000601",
+      "other": null
+     },
+     "registeredAs": "980660",
+     "jurisdiction": "US-DC",
+     "category": "GENERAL",
+     "legalForm": {
+      "id": "ZJPG",
+      "other": null
+     },
+     "associatedEntity": {
+      "lei": null,
+      "name": null
+     },
+     "status": "ACTIVE",
+     "expiration": {
+      "date": null,
+      "reason": null
+     },
+     "successorEntity": {
+      "lei": null,
+      "name": null
+     },
+     "successorEntities": [],
+     "creationDate": "1951-10-22T00:00:00Z",
+     "subCategory": null,
+     "otherAddresses": [],
+     "eventGroups": []
+    },
+    "registration": {
+     "initialRegistrationDate": "2013-03-20T20:03:00Z",
+     "lastUpdateDate": "2026-11-17T03:00:20Z",
+     "status": "ISSUED",
+     "nextRenewalDate": "2027-12-03T22:51:32Z",
+     "managingLou": "529900T8BM49AURSDO55",
+     "corroborationLevel": "FULLY_CORROBORATED",
+     "validatedAt": {
+      "id": "RA000601",
+      "other": null
+     },
+     "validatedAs": "980660",
+     "otherValidationAuthorities": []
+    },
+    "bic": null,
+    "mic": null,
+    "ocid": "us_dc/980660",
+    "qcc": null,
+    "gem": null,
+    "permid": "4297226668",
+    "openSupplyHub": null,
+    "spglobal": [
+     "654990"
+    ],
+    "conformityFlag": "CONFORMING"
+   },
+   "relationships": {
+    "managing-lou": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/549300GJ1IZME7V1JJ28/managing-lou"
+     }
+    },
+    "lei-issuer": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/549300GJ1IZME7V1JJ28/lei-issuer"
+     }
+    },
+    "field-modifications": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/549300GJ1IZME7V1JJ28/field-modifications"
+     }
+    },
+    "direct-parent": {
+     "links": {
+      "reporting-exception": "https://api.gleif.org/api/v1/lei-records/549300GJ1IZME7V1JJ28/direct-parent-reporting-exception"
+     }
+    },
+    "ultimate-parent": {
+     "links": {
+      "reporting-exception": "https://api.gleif.org/api/v1/lei-records/549300GJ1IZME7V1JJ28/ultimate-parent-reporting-exception"
+     }
+    },
+    "isins": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/549300GJ1IZME7V1JJ28/isins"
+     }
+    }
+   },
+   "links": {
+    "self": "https://api.gleif.org/api/v1/lei-records/549300GJ1IZME7V1JJ28"
+   }
+  },
+  {
+   "type": "lei-records",
+   "id": "5493001STAZGKBTQYH93",
+   "attributes": {
+    "lei": "5493001STAZGKBTQYH93",
+    "entity": {
+     "legalName": {
+      "name": "The Nature Conservancy of Canada",
+      "language": "en"
+     },
+     "otherNames": [],
+     "transliteratedOtherNames": [],
+     "legalAddress": {
+      "language": "en",
+      "addressLines": [
+       "1501-365 Bloor Street East"
+      ],
+      "addressNumber": null,
+      "addressNumberWithinBuilding": null,
+      "mailRouting": null,
+      "city": "Toronto",
+      "region": "CA-ON",
+      "country": "CA",
+      "postalCode": "M4W 3L4"
+     },
+     "headquartersAddress": {
+      "language": "en",
+      "addressLines": [
+       "C/O Michael Paskewitz, 1510-365 Bloor Street East, Suite 1501"
+      ],
+      "addressNumber": null,
+      "addressNumberWithinBuilding": null,
+      "mailRouting": null,
+      "city": "Toronto",
+      "region": "CA-ON",
+      "country": "CA",
+      "postalCode": "M4W 3L4"
+     },
+     "registeredAt": {
+      "id": "RA000072",
+      "other": null
+     },
+     "registeredAs": "053169-3",
+     "jurisdiction": "CA-ON",
+     "category": "GENERAL",
+     "legalForm": {
+      "id": "CMB6",
+      "other": null
+     },
+     "associatedEntity": {
+      "lei": null,
+      "name": null
+     },
+     "status": "ACTIVE",
+     "expiration": {
+      "date": null,
+      "reason": null
+     },
+     "successorEntity": {
+      "lei": null,
+      "name": null
+     },
+     "successorEntities": [],
+     "creationDate": "2014-09-04T00:00:00Z",
+     "subCategory": null,
+     "otherAddresses": [],
+     "eventGroups": [
+      {
+       "groupType": "STANDALONE",
+       "events": [
+        {
+         "validationDocuments": "SUPPORTING_DOCUMENTS",
+         "effectiveDate": "2026-09-22T21:00:00Z",
+         "recordedDate": "2026-10-08T12:02:50Z",
+         "type": "CHANGE_HQ_ADDRESS",
+         "status": "COMPLETED"
+        }
+       ]
+      },
+      {
+       "groupType": "STANDALONE",
+       "events": [
+        {
+         "validationDocuments": "SUPPORTING_DOCUMENTS",
+         "effectiveDate": "2023-08-31T22:00:00Z",
+         "recordedDate": "2024-07-22T21:36:10Z",
+         "type": "CHANGE_LEGAL_ADDRESS",
+         "status": "COMPLETED"
+        }
+       ]
+      },
+      {
+       "groupType": "STANDALONE",
+       "events": [
+        {
+         "validationDocuments": "SUPPORTING_DOCUMENTS",
+         "effectiveDate": "2023-08-31T22:00:00Z",
+         "recordedDate": "2024-07-22T21:36:10Z",
+         "type": "CHANGE_HQ_ADDRESS",
+         "status": "COMPLETED"
+        }
+       ]
+      }
+     ]
+    },
+    "registration": {
+     "initialRegistrationDate": "2014-10-28T12:45:00Z",
+     "lastUpdateDate": "2026-12-14T05:06:28Z",
+     "status": "ISSUED",
+     "nextRenewalDate": "2027-09-15T13:50:46Z",
+     "managingLou": "529900F6BNUR3RJ2WH29",
+     "corroborationLevel": "FULLY_CORROBORATED",
+     "validatedAt": {
+      "id": "RA000072",
+      "other": null
+     },
+     "validatedAs": "053169-3",
+     "otherValidationAuthorities": []
+    },
+    "bic": null,
+    "mic": null,
+    "ocid": "ca_on/0531693",
+    "qcc": "QCA7WY994M",
+    "gem": null,
+    "permid": "4298547386",
+    "openSupplyHub": null,
+    "spglobal": [
+     "6674962"
+    ],
+    "conformityFlag": "CONFORMING"
+   },
+   "relationships": {
+    "managing-lou": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/5493001STAZGKBTQYH93/managing-lou"
+     }
+    },
+    "lei-issuer": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/5493001STAZGKBTQYH93/lei-issuer"
+     }
+    },
+    "field-modifications": {
+     "links": {
+      "related": "https://api.gleif.org/api/v1/lei-records/5493001STAZGKBTQYH93/field-modifications"
+     }
+    },
+    "direct-parent": {
+     "links": {
+      "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5493001STAZGKBTQYH93/direct-parent-reporting-exception"
+     }
+    },
+    "ultimate-parent": {
+     "links": {
+      "reporting-exception": "https://api.gleif.org/api/v1/lei-records/5493001STAZGKBTQYH93/ultimate-parent-reporting-exception"
+     }
+    }
+   },
+   "links": {
+    "self": "https://api.gleif.org/api/v1/lei-records/5493001STAZGKBTQYH93"
+   }
+  }
+ ]
+}

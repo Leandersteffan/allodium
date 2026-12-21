@@ -17,6 +17,7 @@ The project started from a different idea: scan the world for hidden cabins. Tha
 - Click anywhere on the zoomable world map.
 - Search an address. This only moves the map. There is no search by a person's name.
 - Read the ten sections for the point you clicked.
+- See the parcel's outline on the map, in red, when the file draws one. It is dashed when the file only had a nearby parcel, and the map zooms out when the parcel is larger than the view.
 - Compare a town lot with a forest, or see which governments name an owner and which ones leave the name out.
 - Check a point before you trust a listing, a video, or a pin someone else dropped.
 
@@ -36,6 +37,20 @@ Ten sections. Each names its source. If a service does not answer, that section 
 - Water: the nearest mapped waterway and spring.
 - Power: the nearest mapped power line.
 - Getting there: the nearest mapped road, plus the elevation and the slope.
+
+## The owner page
+
+When the owner of record is a company, a nonprofit, a trust that names no person, or a government, "Who holds it" links to an owner page. It replaces the sidebar, and its address (`/?lat=…&lon=…&owner`) can be reloaded and shared. The page takes the point you clicked, not a name: the server asks the parcel files at that point again and uses the owner it finds there. A person or a family trust gets no page.
+
+- Land it holds in this file: the other parcels under the same name in the file that answered the click, with parcel number, acres, roll value and purchase date, and their outlines on the map. A row or an outline opens that lot's own brief. Spellings that differ only by a company form or a note in parentheses are listed apart and not added to the totals. Other organisations in the file that share its mailing address are named; the address itself is never shown, and a registered agent's office links nothing. Other organisations whose names start with the same unusual word (YP EIGHT LLC and YP PTARMIGAN LLC) are named too, as a guess by name only; a word that many names in the file start with links nothing. The land of both groups is listed apart, drawn dashed, and never added to the totals.
+- Registration: the open registries of New York, Colorado, Oregon, Connecticut, Texas and Pennsylvania, then GLEIF, then Wikidata through the LEI. Officers appear as the registry lists them, title and name.
+- Who is behind it: GLEIF parents or GLEIF's stated reason for none, UCC filings in Colorado, Connecticut and Oregon, other organisations at the same registry address, an exact name in the ICIJ Offshore Leaks, and the organisations that file with the SEC from its tax-bill address (many filers there usually mean an accountant or manager that takes mail for clients). When none of these answer, the page says why owners are not public.
+- Money: the latest 990 for a nonprofit (via ProPublica), federal money from USAspending, and the roll value of the land listed.
+- What it does: EPA facilities and penalties, federal lobbying, and federal political donations by the organisation or a committee named after it (FEC; people who give are never listed). Court cases that name it come from CourtListener when the site has a token; they are always possible matches. For a government, FEMA public assistance.
+
+A match counts only when the names are equal after punctuation, THE, and spellings such as L.L.C. and LLC are set aside, and the source's state agrees with the roll's mailing state. A match on the name alone goes under "Possible matches". Each source has its own timeout, a one-day cache and a rate limit, and says "This source is busy" when its quota is used up.
+
+All SEC lookups (annual reports, subsidiaries, Form D, and the other filers at the tax-bill address) need your email address, because the SEC turns away automated tools that send no contact. Without it they stay off and the page says so; see "Your settings" under "Run it". `ALLODIUM_FEC_KEY` (a free api.data.gov key; without it the shared `DEMO_KEY`, a few searches an hour) and `ALLODIUM_COURTLISTENER_TOKEN` (a free CourtListener account) are optional. A person or a family trust gets a page too, with only the land they hold in the file that answered; `ALLODIUM_PERSON_PAGES=0` turns those pages off.
 
 ## Where the holder is connected
 
@@ -119,9 +134,23 @@ python3 -m venv .venv
 
 Then open http://127.0.0.1:8766. Port 8765 is often already taken, which is why this project uses 8766.
 
+### Your settings
+
+Copy `.env.example` to `.env` in the project folder. Git never uploads `.env`, so what you put there stays on your computer.
+
+```
+cp .env.example .env
+```
+
+**Needed for the SEC lookups:** put your own email address after `ALLODIUM_SEC_CONTACT=`, for example `ALLODIUM_SEC_CONTACT=you@example.org`. The SEC asks every automated tool for a contact and refuses the ones without it. If you leave it blank, the owner page makes no SEC lookups and says so. **Optional, for company registrations in every state:** `ALLODIUM_OPENCORPORATES_TOKEN=`. OpenCorporates gives free access to public-benefit projects on request: ask through the contact form on https://opencorporates.com/plug-in-our-data/ ("Get free at-scale access"). Its paid plans start at £2,250 a year; this project does not need one. With a key, the owner page shows where a company is registered, since when, its registered agent and its current managers and officers, for states whose own registry is only a search page, such as California and Montana. OpenCorporates' data is under the Open Database Licence: the page names it as the source, and anything you build from it has to be shared under the same licence.
+
+Where a state only has a search page, the owner page's "Look it up in …" link copies the owner's name before it opens the page, so it only needs pasting into the search box.
+
+The other settings in the file are optional. Restart the server after changing `.env`.
+
 ## Tests
 
-The tests cover the check that decides whether an owner of record is a government holder, the order in which county and statewide files are asked, the fall-through from a county file to the statewide one, the choice of a parcel from a box answer, and the label on a Washington county page link. They do not touch the network. They need pytest, which is not in `requirements.txt` because the site does not use it:
+The tests cover the owner page on recorded answers (the owner-kind check, the land list, each registry and money source, and the rule that the API takes a point and never a name), the check that decides whether an owner of record is a government holder, the order in which county and statewide files are asked, the fall-through from a county file to the statewide one, the choice of a parcel from a box answer, and the label on a Washington county page link. They do not touch the network. They need pytest, which is not in `requirements.txt` because the site does not use it:
 
 ```
 .venv/bin/python -m pip install pytest
@@ -133,6 +162,8 @@ The tests cover the check that decides whether an owner of record is a governmen
 The code is released under the MIT license. See `LICENSE`. The license does not cover the records, the imagery, or the map data that a click fetches. Those stay with their sources.
 
 ## Sources
+
+- Name lists for reading a person's name (which word is the first name, and whether a trust is named after a person), US Census Bureau, public domain, built into app/data/names.tsv by scripts/build_names.py and never asked at run time: 1990 first names https://www2.census.gov/topics/genealogy/1990surnames/ and 2010 family names https://www2.census.gov/topics/genealogy/2010surnames/names.zip
 
 - Montana cadastral parcels: https://gisservice.mt.gov/ArcGIS/rest/services/msdi_cadastral_map_v1/MapServer/1/query
 - California statewide parcels: https://bz1uwWPKUInZBK94.svcs5.arcgis.com/bz1uwWPKUInZBK94/arcgis/rest/services/CA_Statewide_Parcels_Public_view/FeatureServer/0

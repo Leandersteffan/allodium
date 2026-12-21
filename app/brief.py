@@ -72,7 +72,7 @@ PUBLIC_OWNER = re.compile("|".join([
     r"\b(housing|port|transit|airport|turnpike|water|sewer|building) auth(ority)?\b", r"\bwater management district\b",
 ]))
 PRIVATE_FORM = re.compile(
-    r"\b(llc|l l c|inc|incorporated|corp|corporation|company|lp|llp|ltd|limited|bank|partners|partnership|"
+    r"\b(llc|l l c|inc|incorporated|corp|corporation|company|lp|llp|lllp|pllc|ltd|limited|bank|partners|partnership|"
     r"holdings|associates|properties|investments|realty|enterprises|ventures)\b"
 )
 
@@ -152,9 +152,10 @@ def title_case(name):
     return " ".join(words)
 
 
-def point_params(lat, lon, out_fields, wkid=4326):
+def point_params(lat, lon, out_fields, wkid=4326, shape=False):
+    """shape=True also asks for the feature's outline in longitude and latitude, thinned to about a meter."""
     geometry = {"x": lon, "y": lat, "spatialReference": {"wkid": wkid}}
-    return {
+    params = {
         "f": "json",
         "geometry": json.dumps(geometry),
         "geometryType": "esriGeometryPoint",
@@ -163,6 +164,70 @@ def point_params(lat, lon, out_fields, wkid=4326):
         "returnGeometry": "false",
         "outFields": out_fields,
     }
+    if shape:
+        params.update(SHAPE_PARAMS)
+    return params
+
+
+# The outline asked of a parcel file: longitude and latitude, six decimals, thinned to about a meter.
+SHAPE_PARAMS = {"returnGeometry": "true", "outSR": 4326, "geometryPrecision": 6, "maxAllowableOffset": 0.00001}
+SHAPE_MAX_POINTS = 20000
+SHAPE_MAX_KM = 60.0
+
+
+def ring_area(ring):
+    """Signed shoelace area in degrees. Esri draws outer rings clockwise, so they come out negative."""
+    return sum(ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1] for i in range(len(ring))) / 2.0
+
+
+def clean_ring(ring):
+    pts = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in ring if isinstance(p, (list, tuple)) and len(p) >= 2]
+    if len(pts) < 3:
+        return None
+    if pts[0] != pts[-1]:
+        pts.append(pts[0])
+    return pts if len(pts) >= 4 else None
+
+
+def parcel_shape(geom, lat=None, lon=None):
+    """A GeoJSON MultiPolygon for the map, from Esri rings or from GeoJSON (Socrata).
+    None when there is no outline, when it is too large to send, or when its coordinates are not
+    longitude and latitude near the click (a server that ignored outSR)."""
+    if not isinstance(geom, dict):
+        return None
+    try:
+        if geom.get("rings"):
+            outers, holes = [], []
+            for ring in geom["rings"]:
+                r = clean_ring(ring)
+                if r:
+                    (holes if ring_area(r) > 0 else outers).append(r)
+            if not outers:
+                outers, holes = holes, []
+            polys = [[o] for o in outers]
+            for h in holes:
+                home = next((p for p in polys if ring_contains(p[0], h[0][0], h[0][1])), None)
+                if home:
+                    home.append(h)
+        elif geom.get("type") == "Polygon":
+            polys = [[clean_ring(r) for r in geom.get("coordinates") or []]]
+        elif geom.get("type") == "MultiPolygon":
+            polys = [[clean_ring(r) for r in poly] for poly in geom.get("coordinates") or []]
+        else:
+            return None
+    except (TypeError, ValueError, IndexError):
+        return None
+    polys = [p for p in polys if p and all(p)]
+    points = [pt for p in polys for r in p for pt in r]
+    if not points or len(points) > SHAPE_MAX_POINTS:
+        return None
+    if any(not (-180 <= x <= 180 and -90 <= y <= 90) for x, y in points):
+        return None
+    if lat is not None and lon is not None:
+        near = min(haversine_m(lat, lon, y, x) for x, y in points)
+        if near > SHAPE_MAX_KM * 1000:
+            return None
+    return {"type": "MultiPolygon", "coordinates": polys}
 
 
 def element_point(el):
@@ -299,6 +364,8 @@ def value_lines(rows, year=None):
 def day(v):
     """A plain date from epoch milliseconds, YYYYMMDD, YYMMDD, or M/D/YYYY, else None."""
     d = None
+    if isinstance(v, (int, float)) and 18000101 <= v <= 22001231 and v == int(v):
+        v = str(int(v))   # a YYYYMMDD number, not epoch milliseconds (those would all fall on 1 January 1970)
     if isinstance(v, (int, float)) and v > 0:
         d = datetime.fromtimestamp(v / 1000, timezone.utc).date()
     elif isinstance(v, str):
@@ -1808,6 +1875,42 @@ def build_san_diego(a):
                    "acres": acres}
 
 
+def santa_clara_builder(file_name):
+    """Santa Clara County assessor rows as a town keeps them (Los Altos Hills fire district, Los Gatos): the
+    assessee, the name the bill is in care of, the roll values and the latest transfer."""
+    def build(a):
+        raw = clean(a.get("ASSESSEE")) or ""
+        owner = tc(raw)
+        care = clean(a.get("IN_CARE_OF_NAME"))
+        parcel = clean(a.get("APN"))
+        acres = num(a.get("PARCEL_IN_ACRES"))
+        street = one_line(" ".join(str(clean(a.get(k)) or "") for k in
+                                   ("SITUS_HOUSE_NBR", "SITUS_STREET_DIR", "SITUS_STREET_NAM", "SITUS_STREET_TYP")))
+        addr = join_nonblank(street, tc(a.get("SITUS_CITY_NAME")))
+        lines = parcel_lines(owner, "Owner of record", None, None, None, "APN")
+        if care:
+            lines.append(f"In care of: {tc(care)}.")
+        if addr:
+            lines.append(f"Site address: {addr}.")
+        if acres:
+            lines.append(f"Parcel size: {acre_text(acres)} acres.")
+        if parcel:
+            lines.append(f"APN: {parcel}.")
+        lines += value_lines([("Assessed land value", a.get("LAND")),
+                              ("Assessed improvement value", a.get("IMPROVEMENT"))])
+        sold = day(a.get("LTST_TRANSFER_DT"))
+        if sold:
+            lines.append(f"Latest transfer on the roll: {sold}.")
+        return lines, {"owner": owner, "raw_owner": raw, "parcel": parcel, "address": addr, "county": "Santa Clara",
+                       "acres": acres}
+    build.__name__ = "build_" + slug(file_name).replace("-", "_")
+    return build
+
+
+SANTA_CLARA_NOTE = ("This is the Santa Clara County assessor roll as {town} keeps it in its own public map layer. "
+                    "The county's own parcel file leaves the owner out, and this layer covers only {area}.")
+
+
 def build_san_bernardino(a):
     raw = clean(a.get("OWNER_NAME")) or ""
     owner, parcel, acres = tc(raw), clean(a.get("APN")), num(a.get("ACREAGE"))
@@ -2013,6 +2116,11 @@ LOS_ANGELES_NOTE = (
 MARIPOSA_NOTE = "The Mariposa County file names the owner. It carries no values."
 
 
+def slug(name):
+    """A stable id for a parcel file, from its name: Clark County, outside Battle Ground -> clark-county-outside-battle-ground."""
+    return re.sub(r"[^a-z0-9]+", "-", (name or "").lower().replace("ñ", "n")).strip("-")
+
+
 def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True, identify=False,
         level="state", socrata=False, miss=None, roll=True, envelope_first=False, where=None,
         joins=None, join_key=None, join_pattern=None):
@@ -2025,11 +2133,13 @@ def svc(name, url, box, fields, source, build, note=None, wkid=None, limit=True,
     envelope_first=True skips the point query, for a server where a point is slow or misses and a small box is not.
     where narrows a query layer to some rows, for a file that keeps several rows for one parcel.
     joins are other layers asked by the parcel's join_key after a hit. Their fields come back with each join's
-    prefix. join_pattern is the shape a key must have before it goes into a where clause."""
-    return {"name": name, "url": url, "box": box, "fields": fields, "source": source,
+    prefix. join_pattern is the shape a key must have before it goes into a where clause.
+    The owner page adds owner_field, mail, value_field and date_field from OWNER_FIELDS below."""
+    return {"id": slug(name), "name": name, "url": url, "box": box, "fields": fields, "source": source,
             "build": build, "note": note, "wkid": wkid, "limit": limit, "identify": identify,
             "level": level, "socrata": socrata, "miss": miss, "roll": roll, "envelope_first": envelope_first,
-            "where": where, "joins": joins or [], "join_key": join_key, "join_pattern": join_pattern}
+            "where": where, "joins": joins or [], "join_key": join_key, "join_pattern": join_pattern,
+            "owner_field": None, "mail": None, "value_field": None, "date_field": None}
 
 
 def county(name, url, box, fields, source, build, note=None, **kw):
@@ -2243,6 +2353,23 @@ SERVICES = [
                 "key": "PIN", "fields": "buyername,SaleDate,SalePrice", "prefix": "sale_",
                 "order": "SaleDate DESC"},
            ]),
+    county("Los Altos Hills fire district, Santa Clara County",
+           "https://services8.arcgis.com/i3jpfo53l6Z3lemr/arcgis/rest/services/ParcelsFS/FeatureServer/0",
+           (37.243, 37.445, -122.266, -122.052),
+           ("ASSESSEE,IN_CARE_OF_NAME,APN,SITUS_HOUSE_NBR,SITUS_STREET_DIR,SITUS_STREET_NAM,SITUS_STREET_TYP,"
+            "SITUS_CITY_NAME,PARCEL_IN_ACRES,LAND,IMPROVEMENT,LTST_TRANSFER_DT"),
+           "Los Altos Hills County Fire District parcels, with the Santa Clara County assessor roll",
+           santa_clara_builder("Los Altos Hills fire district"),
+           SANTA_CLARA_NOTE.format(town="the Los Altos Hills County Fire District",
+                                   area="the fire district: Los Altos Hills and the hills around it")),
+    county("Los Gatos area, Santa Clara County",
+           "https://services3.arcgis.com/JAU7IM34hqT9y9ew/arcgis/rest/services/Parcels/FeatureServer/0",
+           (37.155, 37.27, -122.026, -121.869),
+           ("ASSESSEE,IN_CARE_OF_NAME,APN,SITUS_HOUSE_NBR,SITUS_STREET_DIR,SITUS_STREET_NAM,SITUS_STREET_TYP,"
+            "SITUS_CITY_NAME,LAND,IMPROVEMENT"),
+           "Town of Los Gatos parcels, with the Santa Clara County assessor roll",
+           santa_clara_builder("Los Gatos area"),
+           SANTA_CLARA_NOTE.format(town="the Town of Los Gatos", area="Los Gatos and the land around it")),
     county("San Diego County", "https://gis-public.sandiegocounty.gov/arcgis/rest/services/PDS/PDS_Layers/MapServer/0",
            (32.529, 33.506, -117.612, -116.08),
            ("OWN_NAME1,OWN_NAME2,OWN_NAME3,APN,SITUS_ADDRESS,SITUS_PRE_DIR,SITUS_STREET,SITUS_SUFFIX,SITUS_POST_DIR,"
@@ -2457,6 +2584,133 @@ SERVICES = [
 ]
 
 
+def o(owner_field, value_field=None, date_field=None, mail=None, like=True, by_address=True):
+    """like=False for a server that must not be asked with LIKE: the owner page then asks for a range of names.
+    by_address=False for a file too slow to search by mailing address (the query runs past the timeout): its
+    address still gives the tax-bill state, but no same-address guess is made."""
+    out = {"owner_field": owner_field, "value_field": value_field, "date_field": date_field, "mail": mail}
+    if not like:
+        out["like"] = False
+    if not by_address:
+        out["by_address"] = False
+    return out
+
+
+# For the owner page: the column that holds the owner as the file writes it, the roll value (one column, or
+# several to add up), the purchase date (one column, or year and month columns), and the mailing address
+# columns (street, city, state). A street given as several columns takes the last one filled in (care-of and
+# co-owner lines come first); a city given as several takes the first. With no state column, or a blank one,
+# the state is read from the end of the city line, or of a street line that holds the whole address. The mailing
+# address is used on the server only, to find other organisations at the same address. It never reaches the
+# browser. A file left out here, or one whose owner is spread over several columns, gets no list.
+OWNER_FIELDS = {
+    "Maricopa County": o("OWNER_NAME", "FCV_CUR", "SALE_DATE", ("MAIL_ADDR1", "MAIL_CITY", "MAIL_STATE")),
+    "Detroit": o("taxpayer_1", "amt_assessed_value", "sale_date", ("taxpayer_address", "taxpayer_city", "taxpayer_state"),
+                 by_address=False),
+    "Macomb County": o("ownername1"),
+    "Philadelphia": o("owner1"),
+    "Montgomery County, Pennsylvania": o("OWN1", "TOTAL_APPR", "SALE_DATE", ("ADDR1", "ADDR3", None)),
+    "Lake County, Illinois": o("taxpayer_name", None, None,
+                               ("taxpayer_addr_line_1", "taxpayer_addr_city", "taxpayer_addr_state")),
+    "St. Louis City": o("OwnerName", "AsdTotal", None, ("OwnerAddr", "OwnerCity", "OwnerState")),
+    "St. Louis County": o("OWNER_NAME", "TOTAPVAL", None, ("OWN_ADD", "OWN_CITY", "OWN_STATE")),
+    "Oklahoma County": o("name1", "currentmarket", "RecordedDate", ("mailingaddress1", "city", "state")),
+    "Tulsa County": o("Owner", "TotalAcctValue", "SaleDate", ("Address1", "City", "State")),
+    "Canadian County": o("owners_name", "total_val", None, ("mail_address", "mail_city", "mail_state")),
+    "Sioux Falls": o("OWNNAME1", None, None, ("OWNADDRESS", "OWNCITY", "OWNSTATE")),
+    "Scott County, Iowa": o("DeedHold", "TotVal", "SaleDate", ("MailAddr1", "MailAddr3", None)),
+    "Atlanta": o("OWNERNME1", "TOT_APPR", None, ("PSTLADDRESS", "PSTLCITY", "PSTLSTATE")),
+    "DeKalb County": o("OWNERNME1", "TOTAPR1", None, ("PSTLADDRESS", "PSTLCITY", "PSTLSTATE")),
+    "Gwinnett County": o("OWNER1", "TOTVAL1", None, ("MAILADDR", "MAILCITY", "MAILSTAT")),
+    "Bernalillo County": o("OWNER", "TOTVALUE", None, ("OWNADD", "OWNCITY", "OWNSTATE")),
+    "Doña Ana County": o("OWNERNAME", ("LANDVALUE", "BLDGVALUE"), None, ("MAILADDR1", "CITY", "STATE")),
+    "Santa Fe": o("owner_name", ("current_assessed_land", "current_assessed_imp"), None,
+                  ("owner_line_1", "owner_city", "owner_state")),
+    "Laramie County": o("name1", "totalcostv", None, ("address1", "city", "state")),
+    # its firewall answers any LIKE with a 429
+    "Marion County": o("FULLOWNERNAME", "ASSESSORYEAR_TOTALAV", None, ("OWNERADDRESS", "OWNERCITY", "OWNERSTATE"),
+                       like=False),
+    "Cass County": o("Name", None, None, ("MailAddr", "MailCity", "MailState")),
+    "Prince William County": o("CAMA_OWNER_CUR", None, "RecordedDate", ("CAMA_ADDRESS2", "CAMA_CITY", "CAMA_STATE")),
+    "Snohomish County": o("ownername", "mkttl", None, ("ownerline1", "ownercity", "ownerstate")),
+    "Spokane County": o("owner_name", "assessed_amt"),
+    "Clark County, outside Battle Ground": o("Owner", "TotProp", None, ("Addrs", "City", "State")),
+    "Clark County, inside Battle Ground": o("Owner", "TotProp", None, ("Addrs", "City", "State")),
+    "Thurston County": o("OWNER_NAME", "TOTAL_VALUE", "SALE_DATE", ("ADDRESS1", "CITY", "STATE")),
+    "Yakima County": o("ORG_NAME", ("MKT_LAND", "MKT_IMPVT"), None, ("MAILING_AD", "MAILING_CI", "MAILING_STATE")),
+    "Whatcom County": o("title_owner_name", "market", None,
+                        (("title_owner_line1", "title_owner_line2", "title_owner_line3"), "title_owner_city",
+                         "title_owner_state")),
+    "Benton County": o("owner_name", "appraised_val", None, ("owner_address", None, None)),
+    "Skagit County": o("OwnerName", "TotalMktValue", "SaleDate",
+                       (("OwnerAdd1", "OwnerAdd2", "OwnerAdd3"), "OwnerCity", "OwnerState")),
+    "Grant County": o("OwnerName", None, None, (("Address1", "Address2"), "City", "State")),
+    "Island County": o("taxpayer", "market_value", None, ("mailing_addr1", "mailing_addr_city", "mailing_addr_state")),
+    "Chelan County": o("sde_CHELAN_PACS_TABLE_Owner_Nam", None, None,
+                       (("sde_CHELAN_PACS_TABLE_Address_1", "sde_CHELAN_PACS_TABLE_Address_2",
+                         "sde_CHELAN_PACS_TABLE_Address_3"), "sde_CHELAN_PACS_TABLE_City",
+                        "sde_CHELAN_PACS_TABLE_State")),
+    "Clallam County": o("OWNER", "MKT_VALUE", None, ("OWN_ADDR1", "OWN_CITY", "OWN_STATE")),
+    "Walla Walla County": o("py_owner_name", "market", "deed_book_dt",
+                            (("py_addr_line1", "py_addr_line2", "py_addr_line3"), "py_addr_city", "py_addr_state")),
+    "Kittitas County": o("t2_Owner"),
+    "Pend Oreille County": o("ownr_nm", "market", "sl_dt",
+                             (("addr_line1", "addr_line2", "addr_line3"), "addr_city", "addr_state")),
+    "Lincoln County, Washington": o("TitleOwner", None, None, ("Address1", "CityM", "StateM")),
+    "Los Altos Hills fire district, Santa Clara County": o(
+        "ASSESSEE", ("LAND", "IMPROVEMENT"), "LTST_TRANSFER_DT", ("MAILING_ADDRESS", "MAILCITY", "MAILSTATE")),
+    "Los Gatos area, Santa Clara County": o(
+        "ASSESSEE", ("LAND", "IMPROVEMENT"), None, ("MAILING_ADDRESS", "MAILCITY", "MAILSTATE")),
+    "San Diego County": o("OWN_NAME1", "ASR_TOTAL", None, ("OWN_ADDR1", "OWN_ADDR2", None)),
+    "San Bernardino County": o("OWNER_NAME", ("LAND_VALUE", "IMPR_VALUE"), None,
+                               ("OWNER_ADDRESS", "OWNER_CTYSTZIP", None)),
+    "El Dorado County": o("OWNER_NAME", None, None, ("MAIL_ADDR1", "MAIL_ADDR2", None)),
+    "Mendocino County": o("OWNER", ("LANDV", "IMPV"), "TRANS_DATE", ("ADDRESS", "CITY", "STATE")),
+    "Mariposa County": o("OwnerFull", None, None, ("AddressStreet", "AddressCity", "AddressState")),
+    "Los Angeles County": o("OwnerFullName", ("Roll_LandValue", "Roll_ImpValue"), "LastSaleDate",
+                            ("MailAddress", "MailCity", None)),
+    "Contra Costa County": o("P_OWNER_NM", None, None, ("Mail_Address", "Mail_City_State", None)),
+    "Oakland": o("OWNER_NAME", "ASSESSED_V", None, ("MAILING__2", "MAILING__4", None)),
+    "Montana": o("OwnerName", "TotalValue", None, ("OwnerAddress1", "OwnerCity", "OwnerState")),
+    "North Carolina": o("ownname", "parval", "saledate", ("mailadd", "mcity", "mstate")),
+    "New York": o("PRIMARY_OWNER", "FULL_MARKET_VAL", None, ("MAIL_ADDR", "MAIL_CITY", "MAIL_STATE")),
+    "Connecticut": o("Owner", "Assessed_Total", "Sale_Date", ("Mailing_Address", "Mailing_City", "Mailing_State")),
+    "Massachusetts": o("OWNER1", "TOTAL_VAL", "LS_DATE", ("OWN_ADDR", "OWN_CITY", "OWN_STATE"), by_address=False),
+    "Wisconsin": o("OWNERNME1", "ESTFMKVALUE", None, ("PSTLADRESS", None, None)),
+    "Vermont": o("OWNER1", "REAL_FLV", None, ("ADDRGL1", "CITYGL", "STGL")),
+    "New Jersey": o("OWNER_NAME", "NET_VALUE", "DEED_DATE", ("ST_ADDRESS", "CITY_STATE", None)),
+    "Florida": o("OWN_NAME", "JV", ("SALE_YR1", "SALE_MO1"), ("OWN_ADDR1", "OWN_CITY", "OWN_STATE"),
+                 by_address=False),
+    "Ohio": o("OWNER1"),
+    "Minnesota": o("owner_name", "emv_total", "sale_date",
+                   ("own_add_l1", ("own_add_l2", "own_add_l3"), None)),
+    "Tennessee": o("OWNER"),
+    "Arkansas": o("ownername", "totalvalue"),
+    "Texas": o("OWNER_NAME"),
+    "West Virginia": o("FullOwnerName", None, None, ("FullOwnerAddress", None, None)),
+    "Mississippi West": o("OWNNAME", "TOTVAL", "DEEDDATE", ("MAILADD1", "MCITY1", "MSTATE1"), by_address=False),
+    "Mississippi East": o("OWNNAME", "TOTVAL", "DEEDDATE", ("MAILADD1", "MCITY1", "MSTATE1"), by_address=False),
+    "Anchorage": o("Owner_Name", "Appraised_Total_Value", "Deed_Date", ("Owner_Address", "Owner_City", "Owner_State")),
+    "Juneau": o("OWNERS", "AE_CAMAVAL", None, ("MAIL_ADDRS", None, None)),
+    "Skagway": o("OWNER", None, None, ("ADDRESS", None, None)),
+}
+# Owner files with no mailing address of the owner, each with the reason. The owner page then makes no
+# same-address guess and takes the tax-bill state from nowhere (the land's state is still used).
+NO_MAIL = {
+    "Macomb County": "its only address columns are the site address",
+    "Philadelphia": "the water department file carries the site address only",
+    "Spokane County": "the layer has no owner or taxpayer address columns",
+    "Kittitas County": "the layer carries the owner's name and nothing else",
+    "Ohio": "the statewide layer carries owner names and parcel ids only",
+    "Tennessee": "its ADDRESS column is the site address",
+    "Arkansas": "its adr columns are the site address",
+}
+for _s in SERVICES:
+    if _s["name"] in OWNER_FIELDS and not _s["identify"] and not _s["socrata"]:
+        _s.update(OWNER_FIELDS[_s["name"]])
+SERVICE_BY_ID = {_s["id"]: _s for _s in SERVICES}
+
+
 def matching_services(lat, lon, services=None):
     """The files whose box holds the point. County and city files come before statewide ones, else list order."""
     hits = [s for s in (SERVICES if services is None else services)
@@ -2563,14 +2817,16 @@ async def identify_parcel(client, s, lat, lon):
     d = 0.0005
     r = await client.get(base + "/identify", params={
         "f": "json", "geometry": json.dumps({"x": lon, "y": lat}), "geometryType": "esriGeometryPoint",
-        "sr": 4326, "layers": f"all:{layer}", "tolerance": 0, "returnGeometry": "false",
+        "sr": 4326, "layers": f"all:{layer}", "tolerance": 0, "returnGeometry": "true",
+        "maxAllowableOffset": SHAPE_PARAMS["maxAllowableOffset"], "geometryPrecision": 6,
         "mapExtent": f"{lon - d},{lat - d},{lon + d},{lat + d}", "imageDisplay": "400,400,96",
     }, timeout=50)
     r.raise_for_status()
     data = r.json()
     if data.get("error"):
         raise ValueError("service error")
-    return [{"attributes": {k: (None if v in ("Null", "") else v) for k, v in (x.get("attributes") or {}).items()}}
+    return [{"attributes": {k: (None if v in ("Null", "") else v) for k, v in (x.get("attributes") or {}).items()},
+             "geometry": x.get("geometry")}
             for x in data.get("results") or []]
 
 
@@ -2640,8 +2896,7 @@ def envelope_params(lat, lon, s, half_m=ENVELOPE_M):
         "inSR": 4326,
         "outSR": 4326,
         "spatialRel": "esriSpatialRelIntersects",
-        "returnGeometry": "true",
-        "geometryPrecision": 6,
+        **SHAPE_PARAMS,
         "outFields": s["fields"],
     }
     if s["limit"]:
@@ -2670,7 +2925,7 @@ async def envelope_parcel(client, s, lat, lon, strict=False):
     feature, meters = pick_feature(data.get("features") or [], lat, lon)
     if feature is None:
         return []
-    hit = {"attributes": feature.get("attributes") or {}}
+    hit = {"attributes": feature.get("attributes") or {}, "geometry": feature.get("geometry")}
     if meters is not None:
         hit["nearest_m"] = meters
     return [hit]
@@ -2678,13 +2933,13 @@ async def envelope_parcel(client, s, lat, lon, strict=False):
 
 async def socrata_parcel(client, s, lat, lon):
     r = await client.get(s["url"], params={
-        "$where": f"intersects(the_geom, 'POINT ({lon} {lat})')", "$select": s["fields"], "$limit": 1,
+        "$where": f"intersects(the_geom, 'POINT ({lon} {lat})')", "$select": s["fields"] + ",the_geom", "$limit": 1,
     }, timeout=30)
     r.raise_for_status()
     rows = r.json()
     if not isinstance(rows, list):
         raise ValueError("service error")
-    return [{"attributes": row} for row in rows]
+    return [{"attributes": row, "geometry": row.pop("the_geom", None)} for row in rows if isinstance(row, dict)]
 
 
 async def point_parcel(client, s, lat, lon):
@@ -2701,11 +2956,11 @@ async def point_parcel(client, s, lat, lon):
             }, timeout=20)
             pr.raise_for_status()
             pt = pr.json()["geometries"][0]
-            params = point_params(pt["y"], pt["x"], s["fields"], s["wkid"])
+            params = point_params(pt["y"], pt["x"], s["fields"], s["wkid"], shape=True)
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
             params = None
     if params is None:
-        params = point_params(lat, lon, s["fields"])
+        params = point_params(lat, lon, s["fields"], shape=True)
     if s["limit"]:
         params["resultRecordCount"] = 1
     if s.get("where"):
@@ -2725,7 +2980,7 @@ async def point_parcel(client, s, lat, lon):
             }, timeout=20)
             pr.raise_for_status()
             pt = pr.json()["geometries"][0]
-            params = point_params(pt["y"], pt["x"], s["fields"], wkid)
+            params = point_params(pt["y"], pt["x"], s["fields"], wkid, shape=True)
             if s["limit"]:
                 params["resultRecordCount"] = 1
             if s.get("where"):
@@ -2791,7 +3046,7 @@ async def try_service(client, s, lat, lon):
     return ("hit", features) if features else ("miss", None)
 
 
-def hit_section(s, feature):
+def hit_section(s, feature, lat=None, lon=None):
     lines, info = s["build"](feature.get("attributes") or {})
     lines = list(lines)
     info = {"raw_owner": "", **info}
@@ -2800,10 +3055,16 @@ def hit_section(s, feature):
     if meters is not None:
         lines.insert(0, f"No parcel in this file holds the exact point. This is the nearest one, {near_dist(meters)} away.")
         info["nearest_m"] = meters
+    shape = parcel_shape(feature.get("geometry"), lat, lon)
+    if shape:
+        info["shape"] = shape
     if info.get("owner") and s["roll"]:
         lines.append("The tax roll can lag a sale. It shows who was assessed, not a title search.")
     if s["note"]:
         lines.append(s["note"])
+    info["service"] = s.get("id")
+    field = s.get("owner_field")
+    info["owner_value"] = clean((feature.get("attributes") or {}).get(field)) if field else None
     return section("holding", "Who holds it", lines, s["source"], "ok", links), info
 
 
@@ -2847,7 +3108,7 @@ async def holding(client, lat, lon):
                 elif status == "hit":
                     f = features[0]
                     if f.get("nearest_m") is None:
-                        return hit_section(s, f)
+                        return hit_section(s, f, lat, lon)
                     if nearest is None or f["nearest_m"] < nearest[1]["nearest_m"] or (
                             f["nearest_m"] == nearest[1]["nearest_m"] and nearest[0] in tier
                             and tier.index(s) < tier.index(nearest[0])):
@@ -2856,7 +3117,7 @@ async def holding(client, lat, lon):
             for task in tasks:
                 task.cancel()
     if nearest:
-        return hit_section(*nearest)
+        return hit_section(*nearest, lat, lon)
     bc = next((s for s in matched if s["name"] in (
         "British Columbia", "Saskatchewan", "Prince Edward Island", "Nova Scotia", "New Brunswick")), None)
     if not bc and lat >= 49.02 and -141.0 < lon <= -96.5 and not in_alaska(lat, lon):
@@ -3551,9 +3812,23 @@ async def build_brief(lat, lon):
     hold_sec, hold_info = hold if isinstance(hold, tuple) else (hold, None)
     land_sec, land_info = ld if isinstance(ld, tuple) else (ld, None)
     ind_sec, ind_info = ind if isinstance(ind, tuple) else (ind, None)
-    return {
+    shape = hold_info.pop("shape", None) if hold_info else None
+    owner_page = False
+    if hold_info:
+        owner_value = hold_info.pop("owner_value", None)
+        hold_info.pop("service", None)
+        name = owner_value or hold_info.get("raw_owner")
+        if name and hold_info.get("owner"):
+            from .owner import person_pages
+            from .owner_kind import is_org, page_owner
+            owner_page = is_org(page_owner(name)[0]) or person_pages()
+    out = {
         "lat": lat,
         "lon": lon,
         "headline": make_headline(hold_info, land_info, bool(matching_services(lat, lon)), ind_info),
         "sections": [hold_sec, land_sec, ind_sec, cov, fld, sol, win, wat, grd, acc],
+        "owner_page": owner_page,
     }
+    if shape:
+        out["parcel"] = {"shape": shape, "nearest": hold_info.get("nearest_m") is not None}
+    return out

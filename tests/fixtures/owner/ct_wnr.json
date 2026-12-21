@@ -1,0 +1,33 @@
+[
+ {
+  "id": "001t000000WnP5rAAF",
+  "name": "WEYERHAEUSER NR COMPANY",
+  "business_type": "Stock",
+  "status": "Active",
+  "sub_status": "Annual report due",
+  "accountnumber": "0952047",
+  "annual_report_due_date": "2027-10-09T00:00:00.000",
+  "began_transacting_in_ct": "2008-10-09T00:00:00.000",
+  "billingstreet": "220 OCCIDENTAL AVENUE SOUTH",
+  "billingcity": "SEATTLE",
+  "billingcountry": "United States",
+  "billingpostalcode": "98104",
+  "billingstate": "WA",
+  "business_email_address": "someone@example.org",
+  "business_name_in_state_country": "WEYERHAEUSER NR COMPANY",
+  "citizenship": "Foreign",
+  "country_formation": "United States",
+  "date_registration": "2008-10-09T00:00:00.000",
+  "formation_place": "WA",
+  "state_or_territory_formation": "WA",
+  "mailing_address": "220 OCCIDENTAL AVENUE SOUTH , ,SEATTLE ,WA ,United States ,98104",
+  "woman_owned_organization": false,
+  "veteran_owned_organization": false,
+  "minority_owned_organization": false,
+  "org_owned_by_person_s_with": false,
+  "organization_is_lgbtqi_owned": false,
+  "naics_code": "Sawmills (321113)",
+  "naics_sub_code": "321113",
+  "create_dt": "2026-12-17 00:16:51.8966667"
+ }
+]

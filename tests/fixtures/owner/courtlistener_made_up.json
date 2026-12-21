@@ -1,0 +1,15 @@
+{
+  "_comment": "Hand-made in the documented shape of the CourtListener REST v4 search API. Every party name is made up. Untested live: no token.",
+  "count": 7,
+  "next": null,
+  "previous": null,
+  "results": [
+    {"caseName": "Doe v. Example Timber Holdings, LLC", "court": "District Court, D. Montana", "court_id": "mtd", "dateFiled": "2024-03-04", "docketNumber": "9:24-cv-00012", "docket_absolute_url": "/docket/1001/doe-v-example-timber-holdings-llc/", "party": ["Jane Doe", "Example Timber Holdings, LLC"]},
+    {"caseName": "United States v. Example Timber Holdings LLC", "court": "District Court, D. Idaho", "court_id": "idd", "dateFiled": "2023-01-10", "docketNumber": "1:23-cv-00100", "docket_absolute_url": "/docket/1002/united-states-v-example-timber-holdings-llc/"},
+    {"caseName": "In re Example Timber Holdings LLC", "court": "United States Bankruptcy Court, D. Montana", "court_id": "mtb", "dateFiled": "2022-06-01", "docketNumber": "22-60001", "docket_absolute_url": "/docket/1003/in-re-example-timber-holdings-llc/"},
+    {"caseName": "Example Timber Holdings LLC v. Sample Water District", "court": "Montana Supreme Court", "court_id": "mont", "dateFiled": "2021-09-09", "docketNumber": "DA 21-0001", "absolute_url": "/opinion/2001/example-timber-holdings-llc-v-sample-water-district/"},
+    {"caseName": "Example Timber Holdings LLC v. Placeholder Ranch Co", "court": "District Court, D. Montana", "court_id": "mtd", "dateFiled": "2020-02-02", "docketNumber": "9:20-cv-00002", "docket_absolute_url": "/docket/1004/x/"},
+    {"caseName": "Example Timber Holdings LLC v. Madeup Bank NA", "court": "District Court, D. Montana", "court_id": "mtd", "dateFiled": "2019-02-02", "docketNumber": "9:19-cv-00002", "docket_absolute_url": "/docket/1005/y/"},
+    {"caseName": "Roe v. Example Timber Company", "court": "District Court, D. Oregon", "court_id": "ord", "dateFiled": "2025-02-02", "docketNumber": "3:25-cv-00002", "docket_absolute_url": "/docket/1006/z/"}
+  ]
+}

@@ -1,0 +1,49 @@
+[
+ {
+  "registry_number": "55215991",
+  "business_name": "WEYERHAEUSER NR COMPANY",
+  "entity_type": "FOREIGN BUSINESS CORPORATION",
+  "registry_date": "2008-10-08T00:00:00.000",
+  "associated_name_type": "MAILING ADDRESS",
+  "address": "220 OCCIDENTAL AVE S",
+  "city": "SEATTLE",
+  "state": "WA",
+  "zip": "98104",
+  "jurisdiction": "WA",
+  "business_details": {
+   "url": "http://egov.sos.state.or.us/br/pkg_web_name_srch_inq.do_name_srch?p_name=&p_regist_nbr=55215991&p_srch=PHASE1&p_print=FALSE&p_entity_status=ACTINA"
+  }
+ },
+ {
+  "registry_number": "55215991",
+  "business_name": "WEYERHAEUSER NR COMPANY",
+  "entity_type": "FOREIGN BUSINESS CORPORATION",
+  "registry_date": "2008-10-08T00:00:00.000",
+  "associated_name_type": "PRINCIPAL PLACE OF BUSINESS",
+  "address": "220 OCCIDENTAL AVE S",
+  "city": "SEATTLE",
+  "state": "WA",
+  "zip": "98104",
+  "jurisdiction": "WA",
+  "business_details": {
+   "url": "http://egov.sos.state.or.us/br/pkg_web_name_srch_inq.do_name_srch?p_name=&p_regist_nbr=55215991&p_srch=PHASE1&p_print=FALSE&p_entity_status=ACTINA"
+  }
+ },
+ {
+  "registry_number": "55215991",
+  "business_name": "WEYERHAEUSER NR COMPANY",
+  "entity_type": "FOREIGN BUSINESS CORPORATION",
+  "registry_date": "2008-10-08T00:00:00.000",
+  "associated_name_type": "REGISTERED AGENT",
+  "entity_of_record_reg_number": "15872088",
+  "entity_of_record_name": "CORPORATION SERVICE COMPANY",
+  "address": "1127 BROADWAY STREET NE STE 310",
+  "city": "SALEM",
+  "state": "OR",
+  "zip": "97301",
+  "jurisdiction": "WA",
+  "business_details": {
+   "url": "http://egov.sos.state.or.us/br/pkg_web_name_srch_inq.do_name_srch?p_name=&p_regist_nbr=55215991&p_srch=PHASE1&p_print=FALSE&p_entity_status=ACTINA"
+  }
+ }
+]

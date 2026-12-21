@@ -1,0 +1,96 @@
+{
+ "metadata": {
+  "skip": 0,
+  "select": "disasterNumber, applicantId, applicantName, state",
+  "rundate": "2026-12-18T09:32:31.924Z",
+  "top": 50,
+  "filter": "state eq 'Montana' and contains(applicantName,'Missoula')",
+  "format": "json",
+  "metadata": true,
+  "orderby": "",
+  "entityname": "PublicAssistanceApplicants",
+  "version": "v1",
+  "url": "/api/open/v1/PublicAssistanceApplicants?$filter=state+eq+%27Montana%27+and+contains%28applicantName%2c%27Missoula%27%29&$select=disasterNumber%2capplicantId%2capplicantName%2cstate&$top=50",
+  "count": 0
+ },
+ "PublicAssistanceApplicants": [
+  {
+   "disasterNumber": 1385,
+   "applicantId": "063-99063-00",
+   "applicantName": "Missoula County",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-99063-00",
+   "applicantName": "Missoula County",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4508,
+   "applicantId": "063-99063-00",
+   "applicantName": "Missoula County",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4405,
+   "applicantId": "063-50200-00",
+   "applicantName": "Missoula, City of",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 1385,
+   "applicantId": "063-00755-00",
+   "applicantName": "Missoula County Public Schools",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-50242-00",
+   "applicantName": "Missoula County Airport Authority",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4405,
+   "applicantId": "063-99063-00",
+   "applicantName": "Missoula County",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-0294F-00",
+   "applicantName": "Missoula Electric Cooperative, Inc.",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-50200-00",
+   "applicantName": "Missoula, City of",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4813,
+   "applicantId": "063-UI81S-00",
+   "applicantName": "Missoula Irrigation District",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 4902,
+   "applicantId": "063-0294F-00",
+   "applicantName": "Missoula Electric Cooperative, Inc.",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 1385,
+   "applicantId": "063-0294F-00",
+   "applicantName": "Missoula Electric Cooperative, Inc.",
+   "state": "Montana"
+  },
+  {
+   "disasterNumber": 1385,
+   "applicantId": "063-50200-00",
+   "applicantName": "Missoula, City of",
+   "state": "Montana"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "_comment": "Hand-made in the documented shape of SEC EDGAR full-text search (search-index). Every name and the address are made up.",
+  "hits": {
+    "total": {"value": 9, "relation": "eq"},
+    "hits": [
+      {"_source": {"display_names": ["EXAMPLE ADVISORS LLC  (CIK 0000000101)"], "ciks": ["0000000101"], "form": "13F-HR", "file_date": "2025-02-10", "biz_states": ["CA"], "biz_locations": ["Example City, CA"]}},
+      {"_source": {"display_names": ["EXAMPLE ADVISORS LLC  (CIK 0000000101)"], "ciks": ["0000000101"], "form": "N-PX", "file_date": "2024-08-10", "biz_states": ["CA"], "biz_locations": ["Example City, CA"]}},
+      {"_source": {"display_names": ["Sample Growth Fund I, L.P.  (CIK 0000000102)", "DOE JANE Q  (CIK 0000000109)"], "ciks": ["0000000102", "0000000109"], "form": "D", "file_date": "2024-05-01", "biz_states": ["CA", "CA"], "biz_locations": ["Example City, CA", "Example City, CA"]}},
+      {"_source": {"display_names": ["Placeholder Ventures Inc.  (CIK 0000000103)"], "ciks": ["0000000103"], "form": "D", "file_date": "2023-03-01", "biz_states": ["CA"], "biz_locations": ["Example City, CA"]}},
+      {"_source": {"display_names": ["Madeup Capital Partners LP  (CIK 0000000104)"], "ciks": ["0000000104"], "form": "D", "file_date": "2022-03-01", "biz_states": ["CA"], "biz_locations": ["Example City, CA"]}},
+      {"_source": {"display_names": ["Faraway Holdings Corp  (CIK 0000000105)"], "ciks": ["0000000105"], "form": "10-K", "file_date": "2022-03-01", "biz_states": ["NY"], "biz_locations": ["Elsewhere, NY"]}},
+      {"_source": {"display_names": ["YP EXAMPLE LLC  (CIK 0000000106)"], "ciks": ["0000000106"], "form": "D", "file_date": "2021-03-01", "biz_states": ["CA"], "biz_locations": ["Example City, CA"]}}
+    ]
+  }
+}
